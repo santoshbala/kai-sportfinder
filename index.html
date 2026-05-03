@@ -129,6 +129,10 @@ main{flex:1;display:flex;overflow:hidden;min-height:0}
   background:transparent;color:#94a3b8;cursor:pointer;font-size:11px;transition:all .15s;
 }
 .r-btn.active{background:#334155;color:#f8fafc;border-color:#475569}
+.unit-toggle{margin-left:auto;display:flex;border:1px solid #334155;border-radius:7px;overflow:hidden;flex-shrink:0}
+.unit-btn{padding:3px 10px;background:transparent;border:none;color:#64748b;cursor:pointer;font-size:11px;font-weight:700;transition:all .15s}
+.unit-btn.active{background:#475569;color:#f8fafc}
+.unit-btn:hover:not(.active){color:#94a3b8}
 
 /* ── Tab Bar ─────────────────────────────────────────── */
 .tab-bar{
@@ -438,10 +442,14 @@ main{flex:1;display:flex;overflow:hidden;min-height:0}
     <!-- Radius -->
     <div class="radius-bar" id="radiusBar">
       <span class="radius-lbl">Radius:</span>
-      <button class="r-btn"        data-r="1000"  onclick="setRadius(this)">1 km</button>
-      <button class="r-btn active" data-r="3000"  onclick="setRadius(this)">3 km</button>
-      <button class="r-btn"        data-r="5000"  onclick="setRadius(this)">5 km</button>
-      <button class="r-btn"        data-r="10000" onclick="setRadius(this)">10 km</button>
+      <button class="r-btn"        data-r="1609"  onclick="setRadius(this)">1 mi</button>
+      <button class="r-btn active" data-r="4828"  onclick="setRadius(this)">3 mi</button>
+      <button class="r-btn"        data-r="8047"  onclick="setRadius(this)">5 mi</button>
+      <button class="r-btn"        data-r="16093" onclick="setRadius(this)">10 mi</button>
+      <div class="unit-toggle" id="unitToggle">
+        <button class="unit-btn" id="unit-km" onclick="switchUnit('km')">km</button>
+        <button class="unit-btn active" id="unit-mi" onclick="switchUnit('mi')">mi</button>
+      </div>
     </div>
 
     <!-- Tab bar -->
@@ -472,29 +480,7 @@ main{flex:1;display:flex;overflow:hidden;min-height:0}
   </div>
 </main>
 
-<!-- ══════════════════ ONBOARDING (units) ═══════════════ -->
-<div class="onboard-overlay" id="onboardOverlay">
-  <div class="onboard">
-    <div class="onboard-logo">KAI <span>SportFinder</span></div>
-    <div class="onboard-sub">Find venues, leagues, events & pickup games near you</div>
-    <div class="onboard-q">📏 Which distance unit do you prefer?</div>
-    <div class="unit-opts">
-      <div class="unit-opt" id="opt-km" onclick="pickUnit('km')">
-        <div class="unit-opt-icon">🌍</div>
-        <div class="unit-opt-label">Kilometres</div>
-        <div class="unit-opt-sub">km · worldwide</div>
-      </div>
-      <div class="unit-opt" id="opt-mi" onclick="pickUnit('mi')">
-        <div class="unit-opt-icon">🇺🇸</div>
-        <div class="unit-opt-label">Miles</div>
-        <div class="unit-opt-sub">mi · US &amp; UK</div>
-      </div>
-    </div>
-    <button class="onboard-cta" id="onboardCta" disabled onclick="finishOnboard()">
-      Let's Find Your Game →
-    </button>
-  </div>
-</div>
+<!-- onboarding removed — unit toggle is now in the radius bar -->
 
 <!-- ═══════════════════ ADD SPORT MODAL ═════════════════ -->
 <div class="add-overlay" id="addModal" style="display:none">
@@ -2430,32 +2416,32 @@ function sportEmoji(n){
 }
 
 // ═══════════════════════════════════════════════════════
-//  ONBOARDING (units only)
+//  UNIT TOGGLE (km ↔ mi) — in-app, no onboarding
 // ═══════════════════════════════════════════════════════
-let _unit=null;
-function pickUnit(u){
-  _unit=u;
-  document.querySelectorAll('.unit-opt').forEach(el=>el.classList.remove('picked'));
-  document.getElementById(`opt-${u}`).classList.add('picked');
-  document.getElementById('onboardCta').disabled=false;
-}
-function finishOnboard(){
-  if(!_unit) return;
-  st.unit=_unit;
-  const u=_unit==='mi';
-  const radii=u?[[1,1609],[3,4828],[5,8047],[10,16093]]:[[1,1000],[3,3000],[5,5000],[10,10000]];
+function switchUnit(u){
+  st.unit=u;
+  const mi=u==='mi';
+  const radii=mi?[[1,1609],[3,4828],[5,8047],[10,16093]]:[[1,1000],[3,3000],[5,5000],[10,10000]];
+  // Find the closest current radius in new unit
+  const closest=radii.reduce((p,c)=>Math.abs(c[1]-st.radius)<Math.abs(p[1]-st.radius)?c:p);
+  st.radius=closest[1];
+  // Rebuild radius buttons, preserving the toggle element
   const bar=document.getElementById('radiusBar');
+  const toggle=document.getElementById('unitToggle');
   bar.innerHTML=`<span class="radius-lbl">Radius:</span>`;
-  radii.forEach(([label,meters],i)=>{
+  radii.forEach(([label,meters])=>{
     const btn=document.createElement('button');
-    btn.className='r-btn'+(i===1?' active':'');
+    btn.className='r-btn'+(meters===st.radius?' active':'');
     btn.dataset.r=meters;
-    btn.textContent=`${label} ${_unit}`;
+    btn.textContent=`${label} ${u}`;
     btn.onclick=()=>setRadius(btn);
     bar.appendChild(btn);
   });
-  st.radius=radii[1][1];
-  document.getElementById('onboardOverlay').style.display='none';
+  bar.appendChild(toggle);
+  // Update toggle active state
+  bar.querySelectorAll('.unit-btn').forEach(b=>b.classList.toggle('active',b.id===`unit-${u}`));
+  // Re-run search if location is already set
+  if(st.location) loadVenues();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -2663,16 +2649,15 @@ initMap();
 renderTabs();
 updateTabColors();
 
-// Auto-load Seattle on startup (after onboarding completes)
-const _origFinishOnboard = finishOnboard;
-finishOnboard = function(){
-  _origFinishOnboard();
-  // Pre-load Seattle
-  setTimeout(()=>{
-    document.getElementById('searchInput').value='Seattle';
-    pickLocation(47.6062,-122.3321,'Seattle');
-  }, 300);
-};
+// Default unit: miles (US / Seattle focus)
+st.unit='mi';
+st.radius=4828; // 3 miles
+
+// Auto-load Seattle immediately
+setTimeout(()=>{
+  document.getElementById('searchInput').value='Seattle';
+  pickLocation(47.6062,-122.3321,'Seattle');
+},400);
 </script>
 </body>
 </html>
