@@ -1,0 +1,2678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kai – Find Your Game</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;height:100vh;display:flex;flex-direction:column;background:#0f172a;color:#f8fafc;overflow:hidden}
+
+/* ── Header ─────────────────────────────────────────── */
+header{
+  display:flex;align-items:center;gap:12px;
+  padding:9px 16px;background:#1e293b;
+  border-bottom:1px solid #334155;flex-shrink:0;
+  min-height:50px;flex-wrap:wrap;
+}
+.logo{font-size:18px;font-weight:900;color:#38bdf8;white-space:nowrap;letter-spacing:-.5px;flex-shrink:0}
+.logo span{color:#f8fafc}
+.sport-tabs{display:flex;gap:5px;flex-wrap:wrap;flex:1}
+.sport-tab{
+  padding:4px 12px;border-radius:20px;border:2px solid #334155;background:transparent;
+  color:#94a3b8;cursor:pointer;font-size:12px;font-weight:600;
+  transition:all .18s;display:flex;align-items:center;gap:4px;white-space:nowrap;
+}
+.sport-tab:hover{border-color:#64748b;color:#cbd5e1}
+.sport-tab.add-tab{border-style:dashed;font-size:11px;color:#64748b}
+
+/* ── Main Layout ─────────────────────────────────────── */
+main{flex:1;display:flex;overflow:hidden;min-height:0}
+#map-wrap{flex:1;position:relative;min-height:0}
+#map{width:100%;height:100%}
+
+/* ── Map Search Overlay ──────────────────────────────── */
+.map-search{
+  position:absolute;top:13px;left:50%;transform:translateX(-50%);
+  z-index:1000;width:400px;max-width:calc(60vw - 20px);
+}
+.search-box{
+  background:#1e293b;border:1.5px solid #475569;border-radius:11px;
+  padding:8px 12px;display:flex;align-items:center;gap:7px;
+  box-shadow:0 4px 28px rgba(0,0,0,.55);
+}
+.search-box input{flex:1;background:none;border:none;outline:none;color:#f8fafc;font-size:13px}
+.search-box input::placeholder{color:#64748b}
+.btn-search{
+  background:#0ea5e9;color:#fff;border:none;border-radius:7px;
+  padding:5px 12px;font-weight:700;cursor:pointer;font-size:12px;flex-shrink:0;transition:background .15s;
+}
+.btn-search:hover{background:#38bdf8;color:#0f172a}
+.btn-locate{
+  background:#334155;color:#f8fafc;border:none;border-radius:7px;
+  padding:5px 8px;cursor:pointer;font-size:13px;flex-shrink:0;transition:background .15s;
+}
+.btn-locate:hover{background:#475569}
+.geo-dd{
+  background:#1e293b;border:1.5px solid #475569;border-radius:9px;
+  margin-top:5px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.5);
+}
+.geo-item{
+  padding:9px 12px;cursor:pointer;font-size:12px;color:#cbd5e1;
+  border-bottom:1px solid #334155;transition:background .1s;
+}
+.geo-item:last-child{border:none}
+.geo-item:hover{background:#334155}
+.map-hint{
+  position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
+  z-index:1000;background:rgba(15,23,42,.88);border:1px solid #334155;
+  border-radius:8px;padding:6px 13px;font-size:12px;color:#94a3b8;
+  white-space:nowrap;pointer-events:none;
+}
+
+/* ── Results Panel ──────────────────────────────────── */
+#panel{
+  width:410px;flex-shrink:0;display:flex;flex-direction:column;
+  background:#0f172a;border-left:1px solid #1e293b;overflow:hidden;
+}
+.panel-hdr{
+  padding:12px 15px 10px;border-bottom:1px solid #1e293b;
+  background:#0f172a;flex-shrink:0;
+}
+.panel-title{font-size:14px;font-weight:700;color:#f8fafc}
+.panel-sub{font-size:11px;color:#475569;margin-top:2px}
+
+/* ── Age Filter (ON THE PAGE) ───────────────────────── */
+.age-row{
+  display:flex;gap:5px;padding:9px 12px;
+  border-bottom:1px solid #1e293b;background:#0a1628;
+  flex-shrink:0;overflow-x:auto;
+}
+.age-row::-webkit-scrollbar{display:none}
+.age-pill{
+  padding:5px 11px;border-radius:16px;border:1.5px solid #334155;
+  background:transparent;color:#94a3b8;cursor:pointer;font-size:11px;font-weight:600;
+  white-space:nowrap;flex-shrink:0;transition:all .15s;
+}
+.age-pill:hover{border-color:#475569;color:#cbd5e1}
+.age-pill.active{background:#38bdf8;border-color:#38bdf8;color:#0f172a;font-weight:800}
+
+/* ── Restart Search Button ───────────────────────────── */
+.restart-btn{
+  margin-left:auto;flex-shrink:0;
+  display:flex;align-items:center;gap:5px;
+  padding:5px 11px;border-radius:16px;
+  border:1.5px solid #334155;background:transparent;
+  color:#64748b;cursor:pointer;font-size:11px;font-weight:700;
+  white-space:nowrap;transition:all .2s;
+}
+.restart-btn:hover{border-color:#475569;color:#cbd5e1}
+.restart-btn.dirty{
+  border-color:#0ea5e9;color:#0ea5e9;
+  background:rgba(14,165,233,.1);
+  animation:pulse-btn 1s ease-in-out infinite alternate;
+}
+@keyframes pulse-btn{
+  from{box-shadow:0 0 0 0 rgba(14,165,233,.35)}
+  to  {box-shadow:0 0 0 7px rgba(14,165,233,0)}
+}
+
+/* ── Radius Bar ──────────────────────────────────────── */
+.radius-bar{
+  padding:6px 12px;background:#0f172a;border-bottom:1px solid #1e293b;
+  display:flex;align-items:center;gap:5px;flex-shrink:0;
+}
+.radius-lbl{font-size:11px;color:#64748b;flex-shrink:0}
+.r-btn{
+  padding:3px 8px;border-radius:9px;border:1px solid #334155;
+  background:transparent;color:#94a3b8;cursor:pointer;font-size:11px;transition:all .15s;
+}
+.r-btn.active{background:#334155;color:#f8fafc;border-color:#475569}
+
+/* ── Tab Bar ─────────────────────────────────────────── */
+.tab-bar{
+  display:flex;border-bottom:1px solid #1e293b;
+  background:#0f172a;flex-shrink:0;
+}
+.rtab{
+  flex:1;padding:9px 4px;border:none;background:transparent;
+  color:#64748b;cursor:pointer;font-size:11px;font-weight:700;
+  border-bottom:2px solid transparent;transition:all .15s;
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+}
+.rtab .tab-icon{font-size:14px}
+.rtab .tab-label{font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+.rtab:hover{color:#94a3b8}
+.rtab.active{color:#f8fafc;border-bottom-color:var(--sc,#38bdf8)}
+
+/* ── Results Scroll Area ─────────────────────────────── */
+#results{flex:1;overflow-y:auto;padding-bottom:20px}
+#results::-webkit-scrollbar{width:4px}
+#results::-webkit-scrollbar-track{background:#0f172a}
+#results::-webkit-scrollbar-thumb{background:#334155;border-radius:2px}
+
+/* ── Section ─────────────────────────────────────────── */
+.sec{padding:12px 12px 0}
+.sec-hdr{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.sec-title{font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.07em}
+.sec-count{font-size:10px;color:#475569;background:#1e293b;padding:2px 6px;border-radius:8px}
+
+/* ── Venue Card ──────────────────────────────────────── */
+.vcard{
+  background:#1e293b;border-radius:10px;padding:11px 12px;margin-bottom:7px;
+  border:1.5px solid #334155;transition:all .15s;cursor:pointer;
+  display:flex;gap:10px;align-items:flex-start;
+}
+.vcard:hover,.vcard.focused{border-color:#475569;background:#243447}
+.v-icon{
+  width:32px;height:32px;border-radius:7px;display:flex;
+  align-items:center;justify-content:center;font-size:15px;flex-shrink:0;
+}
+.v-body{flex:1;min-width:0}
+.v-name{font-size:13px;font-weight:600;color:#f1f5f9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v-type{font-size:11px;font-weight:600;margin:2px 0}
+.v-addr{font-size:11px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v-chips{display:flex;gap:3px;margin-top:5px;flex-wrap:wrap}
+.chip{font-size:10px;padding:2px 6px;border-radius:4px;background:#0f172a;color:#94a3b8;border:1px solid #334155}
+.maps-link{font-size:11px;color:#475569;text-decoration:none;margin-top:4px;display:inline-block;transition:color .15s}
+.maps-link:hover{color:#38bdf8}
+
+/* ── League Card ─────────────────────────────────────── */
+.lcard{
+  background:#1e293b;border-radius:10px;padding:13px 13px;margin-bottom:7px;
+  border:1.5px solid #334155;transition:all .15s;
+}
+.lcard:hover{border-color:#475569;background:#243447}
+.lcard-top{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}
+.lcard-icon{font-size:22px;flex-shrink:0;margin-top:1px}
+.lcard-title{font-size:13px;font-weight:700;color:#f1f5f9}
+.lcard-level{font-size:11px;font-weight:600;margin-top:2px}
+.lcard-meta{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.lmeta{
+  font-size:10px;padding:3px 8px;border-radius:5px;
+  background:#0f172a;color:#94a3b8;border:1px solid #334155;
+}
+.lcard-desc{font-size:11px;color:#94a3b8;line-height:1.5;margin-bottom:9px}
+.lcard-how{
+  font-size:11px;color:#64748b;background:#0f172a;border-radius:6px;
+  padding:7px 9px;margin-bottom:8px;line-height:1.5;
+  border-left:2px solid #334155;
+}
+.lcard-how strong{color:#94a3b8}
+.lcard-link{
+  display:inline-block;font-size:11px;font-weight:700;
+  color:#0ea5e9;text-decoration:none;padding:6px 13px;
+  border:1px solid #0ea5e9;border-radius:7px;transition:all .15s;
+}
+.lcard-link:hover{background:#0ea5e9;color:#fff}
+
+/* ── Event / Platform Card ────────────────────────────── */
+.ecard{
+  background:#1e293b;border-radius:10px;padding:13px;margin-bottom:7px;
+  border:1.5px solid #334155;transition:border-color .15s;
+}
+.ecard:hover{border-color:#475569}
+.ecard-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.ecard-badge{
+  width:38px;height:38px;border-radius:9px;display:flex;
+  align-items:center;justify-content:center;font-size:18px;flex-shrink:0;
+  background:#0f172a;border:1px solid #334155;
+}
+.ecard-title{font-size:13px;font-weight:700;color:#f1f5f9}
+.ecard-type{font-size:11px;color:#64748b;margin-top:2px}
+.ecard-desc{font-size:11px;color:#94a3b8;line-height:1.5;margin-bottom:7px}
+.ecard-steps{font-size:10px;color:#64748b;margin-bottom:9px;padding-left:3px}
+.ecard-steps li{margin-bottom:2px;list-style:decimal inside}
+.ecard-link{
+  display:inline-block;font-size:11px;font-weight:700;
+  color:#0ea5e9;text-decoration:none;padding:6px 13px;
+  border:1px solid #0ea5e9;border-radius:7px;transition:all .15s;
+}
+.ecard-link:hover{background:#0ea5e9;color:#fff}
+
+/* ── In-App Detail View ──────────────────────────────── */
+.back-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:5px 10px;border-radius:8px;
+  border:1px solid #334155;background:transparent;
+  color:#94a3b8;cursor:pointer;font-size:12px;font-weight:700;
+  transition:all .15s;flex-shrink:0;
+}
+.back-btn:hover{border-color:#475569;color:#f8fafc}
+.detail-nav{
+  display:flex;align-items:center;gap:8px;
+  padding:11px 12px 7px;border-bottom:1px solid #1e293b;
+  flex-shrink:0;
+}
+.detail-crumb{font-size:11px;color:#475569}
+.detail-hero{padding:12px 14px 14px;border-bottom:1px solid #1e293b}
+.detail-icon{font-size:34px;margin-bottom:7px}
+.detail-title{font-size:17px;font-weight:800;color:#f8fafc;margin-bottom:3px}
+.detail-subtitle{font-size:12px;font-weight:600}
+.detail-meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.detail-sec{padding:12px 14px;border-bottom:1px solid #1e293b}
+.detail-sec-title{
+  font-size:10px;font-weight:800;color:#64748b;
+  text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;
+}
+.detail-txt{font-size:12px;color:#94a3b8;line-height:1.65}
+.detail-how{
+  font-size:12px;color:#94a3b8;background:#0a1628;border-radius:7px;
+  padding:10px 11px;line-height:1.65;border-left:2px solid #0ea5e9;
+}
+.detail-how strong{color:#f1f5f9}
+.detail-tip{
+  font-size:11px;color:#94a3b8;background:#1e293b;border-radius:7px;
+  padding:9px 11px;line-height:1.6;border-left:2px solid #334155;
+}
+.detail-steps{list-style:none;padding:0}
+.detail-steps li{
+  display:flex;gap:9px;align-items:flex-start;
+  padding:7px 0;border-bottom:1px solid #1e293b;font-size:12px;color:#94a3b8;line-height:1.5;
+}
+.detail-steps li:last-child{border:none}
+.step-num{
+  width:20px;height:20px;border-radius:50%;background:#0ea5e9;color:#fff;
+  font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;
+}
+.mini-club{
+  display:flex;align-items:center;gap:9px;
+  background:#0a1628;border-radius:8px;padding:9px 10px;margin-bottom:6px;
+  border:1px solid #334155;cursor:pointer;transition:background .15s;
+}
+.mini-club:hover{background:#162032;border-color:#475569}
+.mini-club:last-child{margin-bottom:0}
+.mini-club-name{font-size:12px;font-weight:600;color:#f1f5f9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini-club-sub{font-size:10px;color:#64748b;margin-top:2px}
+.mini-club-arrow{font-size:10px;color:#475569;flex-shrink:0}
+.open-platform-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:10px 18px;border-radius:9px;background:#0f172a;
+  border:1.5px solid #334155;color:#94a3b8;
+  font-weight:700;font-size:12px;text-decoration:none;
+  transition:all .2s;cursor:pointer;
+}
+.open-platform-btn:hover{border-color:#0ea5e9;color:#0ea5e9}
+.season-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
+.season-card{
+  background:#0a1628;border:1px solid #334155;border-radius:7px;
+  padding:9px 10px;
+}
+.season-card-title{font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.season-card-val{font-size:12px;color:#f1f5f9;font-weight:600}
+
+/* ── Age Tip ─────────────────────────────────────────── */
+.age-tip{
+  margin:6px 12px;padding:8px 10px;background:#1e293b;
+  border-radius:8px;border-left:3px solid #0ea5e9;
+  font-size:11px;color:#94a3b8;line-height:1.5;
+}
+
+/* ── Empty / Loading ─────────────────────────────────── */
+.empty{text-align:center;padding:36px 16px;color:#334155}
+.empty-icon{font-size:38px;margin-bottom:9px}
+.empty-ttl{font-size:14px;font-weight:600;color:#475569;margin-bottom:3px}
+.empty-txt{font-size:12px;color:#334155;line-height:1.55}
+.loading{text-align:center;padding:36px 16px}
+.spinner{
+  width:28px;height:28px;border:3px solid #334155;border-top-color:#38bdf8;
+  border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 9px;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-txt{color:#64748b;font-size:12px}
+
+/* ── Onboarding (units only) ─────────────────────────── */
+.onboard-overlay{
+  position:fixed;inset:0;background:rgba(7,14,27,.96);
+  z-index:99999;display:flex;align-items:center;justify-content:center;
+}
+.onboard{
+  background:#1e293b;border:1.5px solid #334155;border-radius:18px;
+  padding:28px 26px;width:380px;max-width:calc(100vw - 32px);
+  box-shadow:0 20px 60px rgba(0,0,0,.6);
+}
+.onboard-logo{font-size:20px;font-weight:900;color:#38bdf8;margin-bottom:3px;letter-spacing:-.5px}
+.onboard-logo span{color:#f8fafc}
+.onboard-sub{font-size:12px;color:#64748b;margin-bottom:22px}
+.onboard-q{font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:9px}
+.unit-opts{display:flex;gap:10px;margin-bottom:22px}
+.unit-opt{
+  flex:1;padding:14px 10px;border-radius:11px;border:2px solid #334155;
+  background:#0f172a;cursor:pointer;text-align:center;transition:all .18s;
+}
+.unit-opt:hover{border-color:#475569}
+.unit-opt.picked{border-color:#38bdf8;background:rgba(56,189,248,.08)}
+.unit-opt-icon{font-size:24px;margin-bottom:5px}
+.unit-opt-label{font-size:13px;font-weight:700;color:#f1f5f9}
+.unit-opt-sub{font-size:11px;color:#64748b;margin-top:2px}
+.onboard-cta{
+  width:100%;padding:11px;border-radius:9px;border:none;
+  background:#0ea5e9;color:#fff;font-size:13px;font-weight:800;
+  cursor:pointer;transition:all .15s;
+}
+.onboard-cta:disabled{background:#334155;color:#64748b;cursor:not-allowed}
+.onboard-cta:not(:disabled):hover{background:#38bdf8;color:#0f172a}
+
+/* ── Add Sport Modal ─────────────────────────────────── */
+.add-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.72);
+  z-index:9999;display:flex;align-items:center;justify-content:center;
+}
+.modal{
+  background:#1e293b;border:1.5px solid #334155;border-radius:14px;
+  padding:22px;width:330px;max-width:calc(100vw - 32px);
+}
+.modal h3{font-size:15px;font-weight:700;margin-bottom:5px;color:#f8fafc}
+.modal p{font-size:12px;color:#64748b;margin-bottom:13px}
+.modal input{
+  width:100%;background:#0f172a;border:1.5px solid #334155;border-radius:8px;
+  padding:8px 10px;color:#f8fafc;font-size:13px;outline:none;margin-bottom:10px;
+}
+.modal input:focus{border-color:#38bdf8}
+.color-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.c-dot{width:24px;height:24px;border-radius:5px;cursor:pointer;border:2px solid transparent;transition:all .15s}
+.c-dot.sel{border-color:#fff;transform:scale(1.15)}
+.modal-btns{display:flex;gap:6px;justify-content:flex-end}
+.btn-cancel{padding:6px 13px;border-radius:7px;border:1px solid #334155;background:transparent;color:#94a3b8;cursor:pointer;font-size:12px}
+.btn-add{padding:6px 13px;border-radius:7px;border:none;background:#0ea5e9;color:#fff;cursor:pointer;font-size:12px;font-weight:700}
+
+/* Leaflet dark theme */
+.leaflet-popup-content-wrapper{background:#1e293b;border:1px solid #334155;color:#f1f5f9;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+.leaflet-popup-tip{background:#1e293b}
+.leaflet-popup-content{margin:10px 12px;font-size:12px;line-height:1.5}
+.pop-name{font-weight:700;margin-bottom:2px;color:#f8fafc}
+.pop-type{font-size:11px;color:#38bdf8}
+.leaflet-control-zoom a{background:#1e293b!important;color:#f8fafc!important;border-color:#334155!important}
+.leaflet-control-zoom a:hover{background:#334155!important}
+.leaflet-bar{border:none!important;box-shadow:0 2px 12px rgba(0,0,0,.4)!important}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════ HEADER ═════════════════════ -->
+<header>
+  <div class="logo">KAI <span>SportFinder</span></div>
+  <div class="sport-tabs" id="sportTabs"></div>
+</header>
+
+<!-- ══════════════════════ MAIN ═══════════════════════ -->
+<main>
+
+  <!-- MAP -->
+  <div id="map-wrap">
+    <div id="map"></div>
+    <div class="map-search">
+      <div class="search-box">
+        <span style="font-size:13px;color:#64748b">🔍</span>
+        <input id="searchInput" type="text"
+          placeholder="Search city, neighborhood, or zip code…"
+          onkeydown="if(event.key==='Enter')doSearch()">
+        <button class="btn-search" onclick="doSearch()">Search</button>
+        <button class="btn-locate" onclick="gpsLocate()" title="Use my location">📍</button>
+      </div>
+      <div class="geo-dd" id="geoDd" style="display:none"></div>
+    </div>
+    <div class="map-hint" id="mapHint">🗺️ Click the map or search to find sports near you</div>
+  </div>
+
+  <!-- RESULTS PANEL -->
+  <div id="panel">
+
+    <!-- Title -->
+    <div class="panel-hdr">
+      <div class="panel-title" id="panelTitle">Discover Sports Near You</div>
+      <div class="panel-sub"   id="panelSub">Search or click the map to get started</div>
+    </div>
+
+    <!-- Age filter — ON THE PAGE -->
+    <div class="age-row" id="ageRow">
+      <button class="age-pill active" data-age="all"    onclick="setAge(this)">🌍 All Ages</button>
+      <button class="age-pill"        data-age="kids"   onclick="setAge(this)">🧒 Kids (U12)</button>
+      <button class="age-pill"        data-age="teen"   onclick="setAge(this)">🧑 Teen (12–17)</button>
+      <button class="age-pill"        data-age="adult"  onclick="setAge(this)">🧑‍💼 Adult (18–49)</button>
+      <button class="age-pill"        data-age="senior" onclick="setAge(this)">🧓 Senior (50+)</button>
+      <button class="restart-btn" id="restartBtn" onclick="restartSearch()" style="display:none">↺ Search</button>
+    </div>
+
+    <!-- Radius -->
+    <div class="radius-bar" id="radiusBar">
+      <span class="radius-lbl">Radius:</span>
+      <button class="r-btn"        data-r="1000"  onclick="setRadius(this)">1 km</button>
+      <button class="r-btn active" data-r="3000"  onclick="setRadius(this)">3 km</button>
+      <button class="r-btn"        data-r="5000"  onclick="setRadius(this)">5 km</button>
+      <button class="r-btn"        data-r="10000" onclick="setRadius(this)">10 km</button>
+    </div>
+
+    <!-- Tab bar -->
+    <div class="tab-bar" id="tabBar">
+      <button class="rtab active" data-tab="venues"  onclick="switchTab('venues')">
+        <span class="tab-icon">🏟️</span><span class="tab-label">Venues</span>
+      </button>
+      <button class="rtab" data-tab="leagues" onclick="switchTab('leagues')">
+        <span class="tab-icon">🏆</span><span class="tab-label">Leagues</span>
+      </button>
+      <button class="rtab" data-tab="events"  onclick="switchTab('events')">
+        <span class="tab-icon">🎫</span><span class="tab-label">Events</span>
+      </button>
+      <button class="rtab" data-tab="pickup"  onclick="switchTab('pickup')">
+        <span class="tab-icon">👥</span><span class="tab-label">Pickup</span>
+      </button>
+    </div>
+
+    <!-- Scrollable results -->
+    <div id="results">
+      <div class="empty">
+        <div class="empty-icon">🏟️</div>
+        <div class="empty-ttl">Ready to find your game</div>
+        <div class="empty-txt">Pick a sport, select your age group,<br>then click the map or search a city</div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- ══════════════════ ONBOARDING (units) ═══════════════ -->
+<div class="onboard-overlay" id="onboardOverlay">
+  <div class="onboard">
+    <div class="onboard-logo">KAI <span>SportFinder</span></div>
+    <div class="onboard-sub">Find venues, leagues, events & pickup games near you</div>
+    <div class="onboard-q">📏 Which distance unit do you prefer?</div>
+    <div class="unit-opts">
+      <div class="unit-opt" id="opt-km" onclick="pickUnit('km')">
+        <div class="unit-opt-icon">🌍</div>
+        <div class="unit-opt-label">Kilometres</div>
+        <div class="unit-opt-sub">km · worldwide</div>
+      </div>
+      <div class="unit-opt" id="opt-mi" onclick="pickUnit('mi')">
+        <div class="unit-opt-icon">🇺🇸</div>
+        <div class="unit-opt-label">Miles</div>
+        <div class="unit-opt-sub">mi · US &amp; UK</div>
+      </div>
+    </div>
+    <button class="onboard-cta" id="onboardCta" disabled onclick="finishOnboard()">
+      Let's Find Your Game →
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════ ADD SPORT MODAL ═════════════════ -->
+<div class="add-overlay" id="addModal" style="display:none">
+  <div class="modal">
+    <h3>Add a Sport</h3>
+    <p>We'll find venues, clubs &amp; events for any sport worldwide</p>
+    <input id="newSport" type="text" placeholder="e.g. volleyball, tennis, swimming…"
+      onkeydown="if(event.key==='Enter')confirmAdd()">
+    <div class="color-row" id="colorRow"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-add"    onclick="confirmAdd()">Add Sport</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════
+//  LEAGUE / EVENT / PICKUP CONTENT (sport × age)
+// ═══════════════════════════════════════════════════════
+
+function leagueTypes(sportId, age, loc){
+  const L = {
+    soccer:{
+      all:[
+        {icon:'⚽',name:'Recreational League',level:'Beginner-friendly',meta:['11-a-side','Spring & Fall','All skill levels'],
+          desc:'Casual weekly matches for players who want regular games without high pressure. Most leagues run co-ed or gender-specific divisions.',
+          how:'<strong>How to join:</strong> Register solo as a free agent and get placed on a team, or sign up as a full team of 7–11.',
+          url:`https://www.google.com/search?q=recreational+soccer+league+near+${e(loc)}`,label:'Find Leagues'},
+        {icon:'🏟️',name:'Indoor Futsal / 5-a-side',level:'Year-round',meta:['5-a-side','Year-round','Indoor courts'],
+          desc:'Fast-paced indoor soccer on a smaller field. Most facilities run leagues every 8–10 weeks with flexible scheduling.',
+          how:'<strong>How to join:</strong> Walk into a local sports complex or recreation center and ask about their indoor soccer program.',
+          url:`https://www.google.com/search?q=indoor+soccer+futsal+near+${e(loc)}`,label:'Find Futsal'},
+        {icon:'🏆',name:'Competitive League',level:'Intermediate–Advanced',meta:['11-a-side','Tryouts may apply','Divisions by skill'],
+          desc:'Structured leagues with promotion/relegation between divisions. Teams compete over a full season with standings and playoffs.',
+          how:'<strong>How to join:</strong> Register your team through the local soccer association or join a club looking for players.',
+          url:`https://www.google.com/search?q=competitive+amateur+soccer+league+near+${e(loc)}`,label:'Find Leagues'},
+      ],
+      kids:[
+        {icon:'🧒',name:'Youth Academy',level:'Developmental',meta:['Ages 5–12','Year-round','Skills focus'],
+          desc:'Structured coaching programs that develop fundamentals — dribbling, passing, shooting — in a fun, safe environment.',
+          how:'<strong>How to join:</strong> Contact local soccer clubs or check your Parks & Rec department for seasonal enrollment dates.',
+          url:`https://www.google.com/search?q=youth+soccer+academy+near+${e(loc)}`,label:'Find Academies'},
+        {icon:'⚽',name:'Recreational Youth League',level:'Fun-first',meta:['U8 · U10 · U12','Fall & Spring','No tryouts'],
+          desc:'Age-grouped leagues run by local parks and recreation departments. Every child plays regardless of ability.',
+          how:'<strong>How to join:</strong> Register through your city\'s Parks & Recreation website — spots fill fast each season.',
+          url:`https://www.google.com/search?q=youth+soccer+league+parks+recreation+near+${e(loc)}`,label:'Register Now'},
+        {icon:'🌟',name:'Club Soccer (Travel)',level:'Competitive',meta:['U8–U12','Year-round','Tryouts required'],
+          desc:'Club teams that travel regionally to tournaments. Involves a higher commitment and cost but provides top-level development.',
+          how:'<strong>How to join:</strong> Attend open tryouts in spring/summer. Search for USYS-affiliated clubs in your area.',
+          url:`https://www.usyouthsoccer.org/find-a-program/`,label:'Find Clubs'},
+      ],
+      teen:[
+        {icon:'🎓',name:'High School Soccer',level:'School program',meta:['Ages 14–18','Fall season','School-based'],
+          desc:'Represents your school in district/regional competitions. Tryouts are typically held before the fall season starts.',
+          how:'<strong>How to join:</strong> Contact your school\'s athletic department for tryout dates — usually August.',
+          url:`https://www.google.com/search?q=high+school+soccer+tryouts+near+${e(loc)}`,label:'Find Programs'},
+        {icon:'🏆',name:'Club Soccer (U13–U18)',level:'Competitive travel',meta:['Ages 13–18','Year-round','Tryouts required'],
+          desc:'Elite developmental leagues like ECNL, MLS Next, and regional leagues that prepare players for college soccer.',
+          how:'<strong>How to join:</strong> Register for open tryouts — most clubs hold them in May–July for the following season.',
+          url:`https://www.usyouthsoccer.org/find-a-program/`,label:'Find Clubs'},
+        {icon:'⚽',name:'Recreational Teen League',level:'Casual',meta:['13–17','Evenings & weekends'],
+          desc:'No-pressure leagues for teens who love the game but aren\'t looking for elite competition.',
+          how:'<strong>How to join:</strong> Check local recreation centers and YMCA for teen soccer programs.',
+          url:`https://www.google.com/search?q=teen+youth+soccer+recreation+near+${e(loc)}`,label:'Find Leagues'},
+      ],
+      adult:[
+        {icon:'🧑‍💼',name:'Adult Recreational League',level:'Beginner–Intermediate',meta:['18+','11-a-side','Co-ed or gendered'],
+          desc:'The most common format for adults — weekly league matches, minimal drama, maximum fun. Perfect after a long work week.',
+          how:'<strong>How to join:</strong> Sign up solo or as a team through local rec leagues or platforms like ZogSports or TeamSnap.',
+          url:`https://www.google.com/search?q=adult+recreational+soccer+league+near+${e(loc)}`,label:'Find Leagues'},
+        {icon:'🏟️',name:'Indoor Futsal League',level:'All levels',meta:['5-a-side','Year-round','Evening slots'],
+          desc:'Year-round option great for maintaining fitness. Sessions are intense and technically demanding on a smaller court.',
+          how:'<strong>How to join:</strong> Visit your nearest indoor sports facility and ask about their current futsal season.',
+          url:`https://www.google.com/search?q=adult+indoor+futsal+soccer+league+near+${e(loc)}`,label:'Find Futsal'},
+        {icon:'🏆',name:'Competitive Amateur League',level:'Intermediate–Advanced',meta:['18+','Selective','Seasonal'],
+          desc:'Tiered leagues with divisions — from open amateur to semi-competitive. Expect 10–15 match seasons with playoffs.',
+          how:'<strong>How to join:</strong> Register your team or join as a free agent through your regional soccer association.',
+          url:`https://www.google.com/search?q=competitive+amateur+soccer+league+near+${e(loc)}`,label:'Find Leagues'},
+      ],
+      senior:[
+        {icon:'🧓',name:'Masters Soccer (O35/O40/O50)',level:'Age-grouped',meta:['35+, 40+, 50+','Low-impact options'],
+          desc:'Specifically designed for older players. Emphasis on enjoyment over intensity. Many leagues have rules to reduce physicality.',
+          how:'<strong>How to join:</strong> Search for masters or "walking football" leagues through local soccer associations.',
+          url:`https://www.google.com/search?q=masters+over+40+soccer+league+near+${e(loc)}`,label:'Find Masters Leagues'},
+        {icon:'🚶',name:'Walking Football',level:'Low-impact',meta:['50+','No running','Social focus'],
+          desc:'A slower-paced version of soccer where running is banned. Perfect for seniors who want to stay active without joint stress.',
+          how:'<strong>How to join:</strong> Check if your local soccer club runs walking football sessions — it\'s growing fast worldwide.',
+          url:`https://www.google.com/search?q=walking+football+near+${e(loc)}`,label:'Find Walking Football'},
+      ],
+    },
+    basketball:{
+      all:[
+        {icon:'🏀',name:'Recreational League',level:'All levels',meta:['5-on-5','Seasonal','Weekly games'],
+          desc:'Classic rec basketball — refereed games, standings, and playoffs. Most leagues run in fall/winter. Teams of 6–10 players.',
+          how:'<strong>How to join:</strong> Sign up solo or as a team through your local rec center, YMCA, or community college.',
+          url:`https://www.google.com/search?q=recreational+basketball+league+near+${e(loc)}`,label:'Find Leagues'},
+        {icon:'🔥',name:'3-on-3 League',level:'All levels',meta:['3-on-3','Summer focused','Fast games'],
+          desc:'Fast, exciting half-court basketball. Tournaments and leagues increasingly popular as an Olympic sport.',
+          how:'<strong>How to join:</strong> Check local parks and recreation for 3-on-3 leagues, or form a 4-person team and enter tournaments.',
+          url:`https://www.google.com/search?q=3on3+basketball+league+near+${e(loc)}`,label:'Find 3-on-3'},
+        {icon:'🏆',name:'Church / Corporate League',level:'Social',meta:['5-on-5','Seasonal','Community-based'],
+          desc:'Community leagues through churches, companies, or neighborhood associations. Great for social connection alongside sport.',
+          how:'<strong>How to join:</strong> Ask at local churches, your employer HR, or neighborhood associations about existing leagues.',
+          url:`https://www.google.com/search?q=church+corporate+basketball+league+near+${e(loc)}`,label:'Find Leagues'},
+      ],
+      kids:[
+        {icon:'🧒',name:'Jr. NBA / Youth League',level:'Developmental',meta:['Ages 6–12','Skills clinics'],
+          desc:'NBA-affiliated youth programs with age-appropriate rules and emphasis on fundamentals and fun over competition.',
+          how:'<strong>How to join:</strong> Check NBA.com/Jr.NBA for affiliated leagues or ask at your local recreation center.',
+          url:`https://jr.nba.com/league-finder/`,label:'Find Programs'},
+        {icon:'🏀',name:'Recreational Youth League',level:'Fun-first',meta:['U8–U12','No tryouts','Parks & Rec'],
+          desc:'Everyone plays, everyone develops. Run by your city\'s parks & rec department each fall and spring.',
+          how:'<strong>How to join:</strong> Register online through your city parks & rec portal — usually opens 6–8 weeks before season.',
+          url:`https://www.google.com/search?q=youth+basketball+league+parks+recreation+near+${e(loc)}`,label:'Register'},
+      ],
+      teen:[
+        {icon:'🎓',name:'High School Team',level:'Competitive',meta:['14–18','Winter season','Tryouts'],
+          desc:'School-based competitive program. JV and Varsity levels. Season runs November through February.',
+          how:'<strong>How to join:</strong> Tryouts are usually held in October–November. Talk to your school\'s athletic director.',
+          url:`https://www.google.com/search?q=high+school+basketball+tryouts+near+${e(loc)}`,label:'Find Info'},
+        {icon:'🏆',name:'AAU Basketball',level:'Travel/Elite',meta:['12–18','Year-round','Tournaments'],
+          desc:'Amateur Athletic Union basketball — the top competitive path for teens aspiring to college programs.',
+          how:'<strong>How to join:</strong> Attend open tryouts for AAU clubs in your area, typically in January–March.',
+          url:`https://aausports.org/basketball`,label:'Find AAU Clubs'},
+      ],
+      adult:[
+        {icon:'🧑‍💼',name:'Adult Rec League',level:'All levels',meta:['18+','5-on-5','Evening games'],
+          desc:'The classic adult basketball league. Refereed games, league standings, and end-of-season playoffs.',
+          how:'<strong>How to join:</strong> Register at your local YMCA, recreation center, or community gym. Solo players get placed.',
+          url:`https://www.google.com/search?q=adult+recreational+basketball+league+near+${e(loc)}`,label:'Find Leagues'},
+        {icon:'💼',name:'Corporate / Office League',level:'Social',meta:['Teams of 5','Evenings'],
+          desc:'Company-team leagues that double as team-building. Many cities have dedicated corporate sports leagues.',
+          how:'<strong>How to join:</strong> Check with your HR department, or look up ZogSports, UrbanRec, and similar platforms.',
+          url:`https://www.google.com/search?q=corporate+adult+basketball+league+near+${e(loc)}`,label:'Find Leagues'},
+      ],
+      senior:[
+        {icon:'🧓',name:'Masters Basketball (40+/50+)',level:'Age-grouped',meta:['40+, 50+','Low-impact rules'],
+          desc:'Adult leagues with age-specific rules to reduce injury risk. Emphasis on teamwork, fitness, and community.',
+          how:'<strong>How to join:</strong> Ask at your local rec center or senior center about masters basketball programs.',
+          url:`https://www.google.com/search?q=masters+senior+basketball+league+near+${e(loc)}`,label:'Find Masters Leagues'},
+      ],
+    },
+    running:{
+      all:[
+        {icon:'🏃',name:'Road Running Club',level:'All levels',meta:['Weekly runs','5K–Marathon','Social'],
+          desc:'The backbone of the running community. Clubs meet weekly for group runs of varying distances and paces.',
+          how:'<strong>How to join:</strong> Search Meetup or Strava for local running clubs — most welcome newcomers at any pace.',
+          url:`https://www.google.com/search?q=running+club+near+${e(loc)}`,label:'Find Clubs'},
+        {icon:'🗺️',name:'Trail Running Group',level:'All levels',meta:['Trails & parks','Weekends'],
+          desc:'Off-road runs through parks and nature reserves. Great for those who find road running too repetitive.',
+          how:'<strong>How to join:</strong> Check Meetup for trail running groups, or look for local trail running club websites.',
+          url:`https://www.meetup.com/find/?keywords=trail+running&userFreeform=${e(loc)}&radius=10`,label:'Find Groups'},
+        {icon:'⏱️',name:'Track Club (Speed Work)',level:'Intermediate–Advanced',meta:['Track sessions','Intervals & tempo'],
+          desc:'Structured workouts on a 400m track — intervals, tempo runs, and speed sessions. Improves race times significantly.',
+          how:'<strong>How to join:</strong> Check USATF.org for affiliated track clubs near you.',
+          url:`https://www.usatf.org/programs/clubs`,label:'Find Track Clubs'},
+      ],
+      kids:[
+        {icon:'🧒',name:'Youth Track & Field',level:'Developmental',meta:['Ages 5–12','Spring season'],
+          desc:'Introduction to running, jumping, and throwing events. Programs like USA Track & Field Youth Athletics are a great start.',
+          how:'<strong>How to join:</strong> Contact your local USATF association or check with your elementary school.',
+          url:`https://www.usatf.org/programs/kids-athletics`,label:'Find Youth Programs'},
+        {icon:'🏅',name:'Kids Fun Run / Junior Parkrun',level:'Fun-first',meta:['2K–5K','No pressure','Free events'],
+          desc:'Short, free, weekly events designed just for kids. Junior Parkrun (2K) events happen every Sunday morning worldwide.',
+          how:'<strong>How to join:</strong> Register free at parkrun.com and show up at a local junior event any Sunday.',
+          url:`https://www.parkrun.com/`,label:'Find Parkrun'},
+      ],
+      teen:[
+        {icon:'🎓',name:'Cross Country / Track & Field (School)',level:'Competitive',meta:['13–18','Seasonal'],
+          desc:'School-organized competitions. Cross country runs in fall; track & field in spring. One of the most inclusive school sports.',
+          how:'<strong>How to join:</strong> Sign up through your school\'s athletic department — usually no tryout cut.',
+          url:`https://www.google.com/search?q=high+school+cross+country+track+near+${e(loc)}`,label:'Find Info'},
+        {icon:'🏆',name:'Junior Road Races',level:'Competitive',meta:['5K–10K','Year-round'],
+          desc:'Many local road races have junior categories. Great for teens who want competitive bib-wearing race experience.',
+          how:'<strong>How to join:</strong> Search RunSignup or Eventbrite for local 5K and 10K races with junior categories.',
+          url:`https://runsignup.com/Races?`,label:'Find Races'},
+      ],
+      adult:[
+        {icon:'🏃',name:'Running Club',level:'All levels',meta:['Weekly','Social + training'],
+          desc:'From casual joggers to serious sub-3 marathoners, most clubs group by pace so everyone fits in.',
+          how:'<strong>How to join:</strong> Show up to a group run — most clubs are free or very low cost. Strava and Meetup list local ones.',
+          url:`https://www.meetup.com/find/?keywords=running+club&userFreeform=${e(loc)}&radius=10`,label:'Find Clubs'},
+        {icon:'🏅',name:'Parkrun (Free 5K)',level:'All abilities',meta:['5K','Every Saturday','Free'],
+          desc:'Free, timed 5K events every Saturday morning at thousands of locations worldwide. Walk, jog, or race — all welcome.',
+          how:'<strong>How to join:</strong> Register once free at parkrun.com, then show up to any event worldwide.',
+          url:`https://www.parkrun.com/`,label:'Find Parkrun'},
+        {icon:'🏆',name:'Marathon / Half Marathon Training Group',level:'Intermediate–Advanced',meta:['16–20 week programs'],
+          desc:'Structured training programs that take you from a base fitness level to race-day ready.',
+          how:'<strong>How to join:</strong> Local running stores often host free training groups; check Fleet Feet or local run shops.',
+          url:`https://www.google.com/search?q=marathon+training+group+near+${e(loc)}`,label:'Find Groups'},
+      ],
+      senior:[
+        {icon:'🧓',name:'Masters Running Club (40+)',level:'Age-grouped',meta:['40+','All distances','USATF Masters'],
+          desc:'Masters running is competitive and social. Age-graded scoring means 60-year-olds can "win" on equal terms.',
+          how:'<strong>How to join:</strong> Check USATF Masters or Strava for masters running clubs near you.',
+          url:`https://www.usatf.org/programs/masters`,label:'Find Masters Clubs'},
+        {icon:'🚶',name:'Walking / Race Walking Group',level:'All levels',meta:['Low-impact','Social walks'],
+          desc:'Organized walk events and groups. Parkrun welcomes walkers; many 5Ks allow walking. Great for maintaining fitness.',
+          how:'<strong>How to join:</strong> Parkrun and most fun runs welcome walkers. Look for "walking group" on Meetup.',
+          url:`https://www.meetup.com/find/?keywords=walking+group&userFreeform=${e(loc)}&radius=10`,label:'Find Groups'},
+      ],
+    },
+  };
+  const sportLeagues = L[sportId] || {};
+  return sportLeagues[age] || sportLeagues['all'] || [];
+}
+
+function eventPlatforms(sportId, loc){
+  const P = {
+    soccer:[
+      {icon:'🎫',name:'Eventbrite',type:'Tournaments & Community Events',
+        desc:'Find local soccer tournaments, charity cups, and 7-a-side events near you.',
+        steps:['Go to Eventbrite','Search "soccer" in your city','Filter by date','Buy your ticket or register your team'],
+        url:`https://www.eventbrite.com/d/online/soccer/?location=${e(loc)}`,label:'Browse Events'},
+      {icon:'🏆',name:'Amateur Athletic Union (AAU)',type:'Youth & Adult Tournaments',
+        desc:'One of the largest non-scholastic sports organizations in the US — runs tournaments for all ages year-round.',
+        steps:['Visit aausports.org','Find soccer tournaments by state','Register as a team','Travel and compete'],
+        url:`https://aausports.org/soccer`,label:'Find Tournaments'},
+      {icon:'🌐',name:'US Club Soccer / USYS',type:'Sanctioned Leagues & Cup Events',
+        desc:'The governing body for youth soccer events. Hosts state cups, regional championships, and national events.',
+        steps:['Find your state association','Check the tournament calendar','Register your team','Compete across divisions'],
+        url:`https://www.usyouthsoccer.org/`,label:'Find Events'},
+      {icon:'📍',name:'Local Parks & Rec',type:'City-Run Tournaments',
+        desc:'Your city\'s Parks & Recreation department often runs low-cost soccer tournaments and clinics.',
+        steps:['Search your city parks department website','Look for "sports tournaments" or "special events"','Register early — spots fill fast'],
+        url:`https://www.google.com/search?q=parks+recreation+soccer+tournament+near+${e(loc)}`,label:'Search Local Events'},
+    ],
+    basketball:[
+      {icon:'🎫',name:'Eventbrite',type:'Tournaments & 3-on-3 Events',
+        desc:'Searchable calendar of local basketball tournaments, skills competitions, and community events.',
+        steps:['Search "basketball" on Eventbrite','Filter by your city and date','Register your team','Show up and compete'],
+        url:`https://www.eventbrite.com/d/online/basketball/?location=${e(loc)}`,label:'Browse Events'},
+      {icon:'🏀',name:'Jr. NBA League Finder',type:'Official Youth Events',
+        desc:'NBA-affiliated events and tournaments for youth players across the country.',
+        steps:['Visit jr.nba.com','Enter your location','Browse affiliated leagues and events','Register your player'],
+        url:`https://jr.nba.com/league-finder/`,label:'Find NBA Events'},
+      {icon:'📍',name:'Local Parks & Rec',type:'City-Run Tournaments',
+        desc:'City-organized tournaments — often free or very low cost — throughout the year.',
+        steps:['Check your city parks website','Search for basketball events','Register as a team or solo','Show up and compete'],
+        url:`https://www.google.com/search?q=parks+recreation+basketball+tournament+near+${e(loc)}`,label:'Search Local Events'},
+    ],
+    running:[
+      {icon:'🏅',name:'RunSignup',type:'Races & Fun Runs',
+        desc:'The most comprehensive race calendar in the US. Find 5Ks, 10Ks, half marathons, marathons, and ultras near you.',
+        steps:['Go to RunSignup.com','Search by city or zip','Filter by distance and date','Register and train!'],
+        url:`https://runsignup.com/Races`,label:'Find Races'},
+      {icon:'🎫',name:'Eventbrite',type:'Running Events & Races',
+        desc:'Community runs, themed 5Ks, color runs, charity events, and trail races all listed on Eventbrite.',
+        steps:['Search "5K run" or "running" on Eventbrite','Filter by your city','Register for an event','Show up and race'],
+        url:`https://www.eventbrite.com/d/online/5k-run/?location=${e(loc)}`,label:'Browse Events'},
+      {icon:'🏆',name:'USATF Events Calendar',type:'Sanctioned Track & Road Races',
+        desc:'Official governing body for track & field, road racing, and race walking in the US.',
+        steps:['Visit usatf.org','Go to Competition → Find an Event','Filter by discipline and state','Register through the event\'s website'],
+        url:`https://www.usatf.org/competitions`,label:'Find Sanctioned Races'},
+      {icon:'🌿',name:'Parkrun',type:'Free Weekly 5K (Saturdays)',
+        desc:'Free, timed, weekly 5K events at thousands of locations worldwide. Register once, run anywhere.',
+        steps:['Register free at parkrun.com','Find your local event','Show up Saturday at 9am','Get your barcode scanned'],
+        url:`https://www.parkrun.com/`,label:'Find Parkrun Events'},
+    ],
+  };
+  return P[sportId] || P['soccer'];
+}
+
+function pickupPlatforms(sportId, loc){
+  const P = {
+    soccer:[
+      {icon:'👥',name:'Meetup',type:'Weekly Pickup Groups',
+        desc:'Active soccer pickup groups with 50–500+ members in most cities. Groups typically meet weekly at public parks.',
+        steps:['Search "soccer" on Meetup','Join a local group (free)','RSVP to an upcoming game','Show up and play'],
+        url:`https://www.meetup.com/find/?keywords=soccer&userFreeform=${e(loc)}&radius=10`,label:'Find Pickup Games'},
+      {icon:'📱',name:'Facebook Groups',type:'Local Pickup Communities',
+        desc:'Search Facebook Groups for "[your city] soccer pickup" — often the most active local pickup communities.',
+        steps:['Search Facebook Groups for "soccer pickup [city]"','Request to join','Watch the group for game announcements','RSVP and show up'],
+        url:`https://www.facebook.com/groups/search/?q=soccer+pickup+${e(loc)}`,label:'Search Groups'},
+      {icon:'⚽',name:'Spond',type:'Free Team Management & Pickup App',
+        desc:'App used by clubs and pickup organizers to schedule and manage games. Many informal soccer groups use it.',
+        steps:['Download Spond','Search for soccer groups near you','Request to join','Get notified when games are scheduled'],
+        url:`https://www.spond.com/`,label:'Get Spond'},
+      {icon:'🌐',name:'SpareMyGame',type:'Fill Spare Spots in Teams',
+        desc:'Platform specifically for finding last-minute spots in soccer and other sports games.',
+        steps:['Create a free account','Browse open spots near you','Claim a spot','Show up and play'],
+        url:`https://www.sparemygame.com/`,label:'Find a Spot'},
+    ],
+    basketball:[
+      {icon:'👥',name:'Meetup',type:'Weekly Pickup Groups',
+        desc:'Basketball pickup groups organized through Meetup — many cities have multiple active groups at different skill levels.',
+        steps:['Search "basketball" on Meetup','Join a group near you','RSVP to a game','Show up at the court'],
+        url:`https://www.meetup.com/find/?keywords=basketball&userFreeform=${e(loc)}&radius=10`,label:'Find Pickup Games'},
+      {icon:'📱',name:'Facebook Groups',type:'Open Gym Announcements',
+        desc:'Local Facebook groups are often where gym operators announce open court times and pickup game sessions.',
+        steps:['Search Facebook Groups for "basketball pickup [city]"','Join and follow the group','Watch for game posts','Comment to confirm your spot'],
+        url:`https://www.facebook.com/groups/search/?q=basketball+pickup+${e(loc)}`,label:'Search Groups'},
+      {icon:'🏀',name:'Gym & Rec Center Open Hours',type:'Walk-In Court Time',
+        desc:'Most YMCAs and community rec centers have "open gym" basketball hours where you just show up and play.',
+        steps:['Find your nearest YMCA or recreation center','Check their open gym schedule online','Get a day pass or membership','Show up and join a game'],
+        url:`https://www.google.com/search?q=open+gym+basketball+hours+near+${e(loc)}`,label:'Find Open Gym'},
+    ],
+    running:[
+      {icon:'👥',name:'Meetup Running Groups',type:'Weekly Group Runs',
+        desc:'From 5K joggers to ultramarathoners, Meetup has running groups for every pace and distance in most cities.',
+        steps:['Search "running" on Meetup','Find a group that matches your pace','Join for free','Show up to a run'],
+        url:`https://www.meetup.com/find/?keywords=running+club&userFreeform=${e(loc)}&radius=10`,label:'Find Groups'},
+      {icon:'📱',name:'Strava Clubs',type:'Run Together via App',
+        desc:'Join local Strava clubs to find group runs, compare times, and connect with runners in your area.',
+        steps:['Open Strava','Go to Explore → Clubs','Search your city','Join and check the club\'s activity feed for group runs'],
+        url:`https://www.strava.com/clubs/search?text=${e(loc)}&sport_type=running`,label:'Find Strava Clubs'},
+      {icon:'🏅',name:'Parkrun',type:'Free Saturday 5K',
+        desc:'The world\'s largest free running community event. Every Saturday morning at thousands of locations globally.',
+        steps:['Register once at parkrun.com (free)','Find your nearest event location','Show up Saturday at 9am with your barcode','Walk, jog, or race — all welcome'],
+        url:`https://www.parkrun.com/`,label:'Join Parkrun'},
+      {icon:'👟',name:'Local Running Store Groups',type:'Free Weekly Runs',
+        desc:'Most specialty running stores (Fleet Feet, Road Runner Sports, local shops) host free weekly group runs open to all.',
+        steps:['Find a running specialty store near you','Check their website or social for weekly run times','Show up 5 min early','Enjoy the post-run community'],
+        url:`https://www.google.com/search?q=running+store+group+run+near+${e(loc)}`,label:'Find Store Runs'},
+    ],
+  };
+  return P[sportId] || P['soccer'];
+}
+
+// ═══════════════════════════════════════════════════════
+//  SPORT CONFIGURATION
+// ═══════════════════════════════════════════════════════
+const PALETTE = ['#22c55e','#f97316','#3b82f6','#a855f7','#ec4899','#eab308','#14b8a6','#ef4444'];
+
+const SPORTS = {
+  soccer:{
+    id:'soccer',label:'Soccer',emoji:'⚽',color:'#22c55e',
+    venueLabel(t){
+      if(t.leisure==='sports_club'||t.club) return 'Soccer Club';
+      if(t.leisure==='pitch')               return 'Soccer Field';
+      if(t.leisure==='sports_centre'||t.amenity==='sport_centre') return 'Sports Center';
+      return 'Soccer Venue';
+    },
+    venueQuery(lat,lon,r){return`[out:json][timeout:30];(
+node["sport"~"soccer|football"](around:${r},${lat},${lon});
+way["sport"~"soccer|football"](around:${r},${lat},${lon});
+node["leisure"="pitch"]["sport"~"soccer|football"](around:${r},${lat},${lon});
+way["leisure"="pitch"]["sport"~"soccer|football"](around:${r},${lat},${lon});
+);out center;`},
+    clubQuery(lat,lon,r){return`[out:json][timeout:30];(
+node["leisure"="sports_club"]["sport"~"soccer|football"](around:${r},${lat},${lon});
+way["leisure"="sports_club"]["sport"~"soccer|football"](around:${r},${lat},${lon});
+node["amenity"="sport_centre"]["sport"~"soccer|football"](around:${r},${lat},${lon});
+way["amenity"="sport_centre"]["sport"~"soccer|football"](around:${r},${lat},${lon});
+);out center;`},
+  },
+  basketball:{
+    id:'basketball',label:'Basketball',emoji:'🏀',color:'#f97316',
+    venueLabel(t){
+      if(t.leisure==='sports_club') return 'Basketball Club';
+      if(t.leisure==='pitch')       return 'Basketball Court';
+      if(t.amenity==='sport_centre'||t.leisure==='sports_centre') return 'Sports Center';
+      if(t.amenity==='community_centre') return 'Community Center';
+      return 'Basketball Venue';
+    },
+    venueQuery(lat,lon,r){return`[out:json][timeout:30];(
+node["sport"="basketball"](around:${r},${lat},${lon});
+way["sport"="basketball"](around:${r},${lat},${lon});
+node["leisure"="pitch"]["sport"="basketball"](around:${r},${lat},${lon});
+way["leisure"="pitch"]["sport"="basketball"](around:${r},${lat},${lon});
+);out center;`},
+    clubQuery(lat,lon,r){return`[out:json][timeout:30];(
+node["leisure"="sports_club"]["sport"~"basketball"](around:${r},${lat},${lon});
+way["leisure"="sports_club"]["sport"~"basketball"](around:${r},${lat},${lon});
+node["amenity"="sport_centre"]["sport"~"basketball"](around:${r},${lat},${lon});
+way["amenity"="sport_centre"]["sport"~"basketball"](around:${r},${lat},${lon});
+);out center;`},
+  },
+  running:{
+    id:'running',label:'Track & Running',emoji:'🏃',color:'#3b82f6',
+    venueLabel(t){
+      if(t.leisure==='track')       return 'Running Track';
+      if(t.sport==='athletics')     return 'Athletics Track';
+      if(t.leisure==='sports_club') return 'Running Club';
+      return 'Running Venue';
+    },
+    venueQuery(lat,lon,r){return`[out:json][timeout:30];(
+node["leisure"="track"](around:${r},${lat},${lon});
+way["leisure"="track"](around:${r},${lat},${lon});
+node["sport"="athletics"](around:${r},${lat},${lon});
+way["sport"="athletics"](around:${r},${lat},${lon});
+node["sport"="running"](around:${r},${lat},${lon});
+way["sport"="running"](around:${r},${lat},${lon});
+);out center;`},
+    clubQuery(lat,lon,r){return`[out:json][timeout:30];(
+node["leisure"="sports_club"]["sport"~"athletics|running"](around:${r},${lat},${lon});
+way["leisure"="sports_club"]["sport"~"athletics|running"](around:${r},${lat},${lon});
+node["amenity"="sport_centre"]["sport"~"athletics|running"](around:${r},${lat},${lon});
+way["amenity"="sport_centre"]["sport"~"athletics|running"](around:${r},${lat},${lon});
+node["leisure"="track"](around:${r},${lat},${lon});
+way["leisure"="track"](around:${r},${lat},${lon});
+);out center;`},
+  }
+};
+function e(s){return encodeURIComponent(s)}
+
+// ═══════════════════════════════════════════════════════
+//  SEATTLE SPORTS DIRECTORY (comprehensive local data)
+// ═══════════════════════════════════════════════════════
+const SEATTLE = {
+  soccer:{
+    pro:[
+      {name:'Seattle Sounders FC',badge:'⚽',league:'MLS (Major League Soccer)',level:'Professional',
+       stadium:'Lumen Field, 800 Occidental Ave S',phone:'877-657-4625',
+       website:'https://www.soundersfc.com',social:'@SoundersFC',
+       desc:'4× MLS Cup champions. One of the most successful clubs in MLS history. Home games at Lumen Field.',
+       registration:'Tickets at soundersfc.com. Youth academy trials: soundersacademy.com'},
+      {name:'OL Reign FC',badge:'👑',league:'NWSL (National Women\'s Soccer League)',level:'Professional',
+       stadium:'Lumen Field, 800 Occidental Ave S',phone:'206-622-3415',
+       website:'https://www.olreign.com',social:'@OLReign',
+       desc:'One of the founding NWSL clubs. Multiple NWSL titles. Home at Lumen Field alongside Sounders.',
+       registration:'Tickets at olreign.com/tickets'},
+      {name:'Tacoma Defiance',badge:'🛡️',league:'MLS Next Pro (USL)',level:'Semi-Pro',
+       stadium:'Cheney Stadium, Tacoma (45 min south)',phone:'253-627-3352',
+       website:'https://www.tacomadefiance.com',social:'@TacomaDefiance',
+       desc:'Sounders FC reserve/development team in MLS Next Pro. Pipeline from youth to MLS.',
+       registration:'Tickets at tacomadefiance.com'},
+    ],
+    elite_youth:[
+      {name:'Eastside FC',badge:'🔵',league:'ECNL / MLS Next / WA Premier',level:'Elite Youth (U9–U19)',
+       address:'Kirkland, WA (practices at multiple Eastside fields)',phone:'425-296-7441',
+       website:'https://www.eastsidefc.org',
+       desc:'One of the top youth clubs in the Pacific Northwest. Nationally competitive ECNL and MLS Next programs.',
+       registration:'Open tryouts held in May–June each year. Register at eastsidefc.org'},
+      {name:'Crossfire Premier SC',badge:'🔥',league:'ECNL / MLS Next / WA Premier',level:'Elite Youth (U10–U19)',
+       address:'Federal Way, WA — Starfire Sports Complex',phone:'253-946-5416',
+       website:'https://www.crossfirepremier.com',
+       desc:'Award-winning youth club with nationally competitive boys and girls programs. Home at Starfire.',
+       registration:'Open tryouts May–June. Details at crossfirepremier.com/tryouts'},
+      {name:'Seattle United FC',badge:'🟦',league:'ECNL Regional / WA Premier',level:'Competitive Youth (U9–U19)',
+       address:'Tukwila, WA — Starfire Sports Complex',phone:'206-767-5600',
+       website:'https://www.seattleunited.com',
+       desc:'Large youth club with beginner to elite programs. Strong development pathway. 1000+ players.',
+       registration:'Rolling enrollment. Tryouts May–June. seattleunited.com/join'},
+      {name:'FC Alliance',badge:'🟧',league:'WA Premier / ECNL Regional',level:'Competitive Youth (U8–U19)',
+       address:'Redmond / Bellevue, WA',phone:'425-214-0016',
+       website:'https://www.fca-soccer.org',
+       desc:'East side youth club with strong recreational and competitive programs. Good balance of development and competition.',
+       registration:'Open registration and tryouts. fca-soccer.org'},
+      {name:'Highline FC',badge:'🔴',league:'WA Premier / State Leagues',level:'Competitive Youth (U8–U18)',
+       address:'Burien, WA (South Seattle area)',phone:'206-246-0900',
+       website:'https://highlinefc.com',
+       desc:'Serving the South Seattle and Burien communities. Multiple competitive levels including Highline Premier.',
+       registration:'Seasonal enrollment and tryouts. highlinefc.com'},
+      {name:'Eastside Timbers & Thorns',badge:'🌲',league:'MLS Next / WA Premier',level:'Elite Youth',
+       address:'Kirkland / Bellevue, WA',phone:'425-296-0111',
+       website:'https://www.eastsidetimbers.com',
+       desc:'Portland Timbers & Thorns affiliated youth academy for the Seattle/Eastside area.',
+       registration:'Tryouts by invitation and open sessions. eastsidetimbers.com'},
+      {name:'LFC Seattle',badge:'🔴',league:'WA Premier',level:'Competitive Youth',
+       address:'North Seattle area',
+       website:'https://www.lfcseattle.com',
+       desc:'Liverpool FC affiliated academy bringing professional training methodology to Seattle youth.',
+       registration:'Visit lfcseattle.com for enrollment dates'},
+    ],
+    adult_competitive:[
+      {name:'Puget Sound Premier League (PSPL)',badge:'🏆',league:'Adult Amateur — Top Flight',level:'Competitive Adult (18+)',
+       address:'Multiple venues across Seattle/Eastside',
+       website:'https://www.pugetsoundpremierleague.com',
+       desc:'The premier amateur adult soccer league in the Puget Sound region. Multiple divisions from open to over-30.',
+       registration:'Team registration opens each spring. pugetsoundpremierleague.com'},
+      {name:'WSSA — Washington State Soccer Association',badge:'🌲',league:'Sanctioned Amateur Leagues',level:'All Adult Levels',
+       address:'State-wide, HQ in Tukwila',phone:'253-248-2290',
+       website:'https://www.washingtonsoccer.com',
+       desc:'State governing body. Runs the Washington Open Cup, state cups, and sanctions all adult amateur leagues.',
+       registration:'Find affiliated clubs at washingtonsoccer.com/clubs'},
+      {name:'Seattle Parks & Recreation Adult Soccer',badge:'🏛️',league:'Recreational',level:'All Skill Levels',
+       address:'Multiple parks across Seattle',phone:'206-684-4075',
+       website:'https://www.seattle.gov/parks/find/programs/adult-sports',
+       desc:'City-run recreational soccer leagues at parks throughout Seattle. Very affordable, all skill levels welcome.',
+       registration:'Register at seattle.gov/parks — usually opens 6 weeks before season'},
+    ],
+    indoor:[
+      {name:'Seattle Indoor Soccer (SIS)',badge:'🏟️',league:'Indoor / Futsal',level:'All Levels',
+       address:'Multiple indoor facilities in Seattle area',
+       website:'https://seattleindoorsoccer.com',
+       desc:'Year-round indoor soccer and futsal leagues at climate-controlled facilities across the region.',
+       registration:'seattleindoorsoccer.com — rolling season registration'},
+      {name:'Starfire Sports Complex',badge:'⭐',league:'Training & Leagues',level:'All Ages',
+       address:'5-a-side & full fields, 14900 Starfire Way, Tukwila',phone:'253-244-5689',
+       website:'https://starfiresports.com',
+       desc:'World-class multi-sport complex. Home to many top Seattle clubs. Indoor and outdoor pitches, leagues year-round.',
+       registration:'starfiresports.com/leagues'},
+    ],
+    pickup:[
+      {name:'Lower Woodland Park Fields',badge:'🌳',type:'Pickup',
+       address:'West Green Lake Dr N & Aurora Ave N, Seattle 98103',
+       desc:'Multiple grass fields. Informal pickup games most evenings and weekends. Very popular spot.',
+       tips:'Show up Saturday mornings — games typically start around 9–10am.'},
+      {name:'Cal Anderson Park',badge:'🏙️',type:'Pickup',
+       address:'1635 11th Ave, Seattle (Capitol Hill)',
+       desc:'Central Seattle location with a small synthetic turf area used for casual kickabouts.',
+       tips:'More casual play. Great for evening games after work.'},
+      {name:'Magnuson Park Fields',badge:'🌿',type:'Pickup',
+       address:'7400 Sand Point Way NE, Seattle',
+       desc:'Large park with multiple grass and turf soccer fields. Weekend pickup games common.',
+       tips:'Best to go on Sunday mornings — large groups often gather.'},
+      {name:'Volunteer Park',badge:'🌺',type:'Pickup',
+       address:'1247 15th Ave E, Seattle (Capitol Hill)',
+       desc:'Grass area suitable for casual play. Beautiful location near the water tower.',
+       tips:'More casual and informal. Bring your own ball.'},
+    ],
+    events:[
+      {name:'Seattle Sounders Home Games',badge:'🎟️',type:'Professional Match',
+       website:'https://www.soundersfc.com/tickets',
+       desc:'MLS regular season March–October, playoffs through November. Lumen Field atmosphere is electric.',
+       tips:'Season tickets and single game tickets at soundersfc.com'},
+      {name:'Washington Open Cup',badge:'🏆',type:'Tournament (Summer)',
+       website:'https://www.washingtonsoccer.com',
+       desc:'State-level amateur cup competition open to all WSSA-affiliated clubs. Summer format.',
+       tips:'Register your club with WSSA to compete'},
+      {name:'WA State Youth Cup',badge:'⚽',type:'Youth Tournament (Spring)',
+       website:'https://www.washingtonyouthsoccer.org',
+       desc:'Annual state championship for youth clubs affiliated with Washington Youth Soccer.',
+       tips:'Club must be WYSA member. Held each spring.'},
+    ],
+  },
+  basketball:{
+    pro:[
+      {name:'Seattle Storm',badge:'⚡',league:'WNBA',level:'Professional',
+       stadium:'Climate Pledge Arena, 334 1st Ave N',phone:'206-217-9622',
+       website:'https://www.seattlestorm.net',social:'@seattlestorm',
+       desc:'4× WNBA champions. One of the most decorated franchises in WNBA history. Home at Climate Pledge Arena.',
+       registration:'Tickets at seattlestorm.net/tickets'},
+    ],
+    leagues:[
+      {name:'Seattle Parks & Recreation Basketball',badge:'🏛️',league:'Recreational',level:'All Adult Levels',
+       address:'Community centers across Seattle',phone:'206-684-4075',
+       website:'https://www.seattle.gov/parks',
+       desc:'City-run adult basketball leagues at multiple community centers. 5-on-5 format, spring and fall seasons.',
+       registration:'seattle.gov/parks — register online when season opens'},
+      {name:'Seattle YMCA Basketball Leagues',badge:'🏋️',league:'Recreational / Social',level:'All Levels',
+       address:'Multiple YMCA locations in Seattle',phone:'206-382-5000',
+       website:'https://www.seattleymca.org',
+       desc:'YMCA adult and youth basketball leagues. Member and non-member options. Multiple skill divisions.',
+       registration:'seattleymca.org or call your local branch'},
+      {name:'Seattle Basketball Association',badge:'🏀',league:'Competitive Amateur',level:'Competitive Adult',
+       address:'Various gyms across Seattle',
+       website:'https://www.seattlebasketball.org',
+       desc:'Competitive adult basketball league in the greater Seattle area. Multiple skill-level divisions.',
+       registration:'seattlebasketball.org'},
+    ],
+    pickup:[
+      {name:'Green Lake Community Center',badge:'🌿',type:'Open Gym',
+       address:'7201 E Green Lake Dr N, Seattle',phone:'206-684-0780',
+       desc:'Popular community center with regular open gym basketball. Indoor courts, well-maintained.',
+       tips:'Open gym times vary — call ahead or check seattle.gov/parks'},
+      {name:'Cal Anderson Park Courts',badge:'🏙️',type:'Outdoor Pickup',
+       address:'1635 11th Ave, Seattle (Capitol Hill)',
+       desc:'Outdoor basketball courts in the heart of Capitol Hill. Active pickup scene especially evenings and weekends.',
+       tips:'Courts are public and free. Games happen most summer evenings.'},
+      {name:'Rainier Community Center',badge:'🌧️',type:'Open Gym',
+       address:'4600 38th Ave S, Seattle',phone:'206-386-1919',
+       desc:'Rainier Valley community center with active basketball programs and open gym hours.',
+       tips:'Strong local basketball community. Check for open gym schedule at seattle.gov/parks'},
+      {name:'Northgate Community Center',badge:'🔵',type:'Open Gym',
+       address:'10517 5th Ave NE, Seattle',phone:'206-684-0764',
+       desc:'North Seattle community center with basketball courts and open gym sessions.',
+       tips:'Check current schedule at seattle.gov/parks for open gym hours'},
+    ],
+    events:[
+      {name:'Seattle Storm Home Games',badge:'🎟️',type:'Professional Match',
+       website:'https://www.seattlestorm.net',
+       desc:'WNBA season May–August. Climate Pledge Arena. Exciting atmosphere with a passionate fanbase.',
+       tips:'Single-game tickets often available day-of at lower prices'},
+      {name:'3-on-3 Summer Tournaments',badge:'⛹️',type:'Amateur Tournament (Summer)',
+       website:'https://www.seattle.gov/parks',
+       desc:'Seattle Parks & Rec often runs 3-on-3 basketball tournaments at outdoor courts in summer.',
+       tips:'Watch Seattle Parks & Rec announcements in late spring'},
+    ],
+  },
+  running:{
+    clubs:[
+      {name:'Seattle Running Club',badge:'🏃',type:'Road & Trail Running',level:'All Paces',
+       address:'Meets at various locations around Seattle',phone:'206-525-0932',
+       website:'https://www.seattlerunningclub.org',
+       desc:'One of the oldest and most established running clubs in Seattle. Organizes group runs, races, and events. Very welcoming to all paces.',
+       registration:'Free to join. Check seattlerunningclub.org for weekly run schedule'},
+      {name:'Puget Sound Road Runners (PSRR)',badge:'🏅',type:'Competitive Road Racing',level:'All Levels',
+       website:'https://www.psrr.org',
+       desc:'Focus on competitive road running and racing. Organizes and promotes local road races. Strong racing community.',
+       registration:'Annual membership. Details at psrr.org'},
+      {name:'Oiselle Volée',badge:'🦅',type:"Women's Running",level:'All Paces',
+       website:'https://www.oiselle.com/volee',social:'@oiselle',
+       desc:'Large national women\'s running community with an active Seattle chapter. Group runs, events, and a powerful supportive community.',
+       registration:'oiselle.com/volee — membership-based team'},
+      {name:'Trail Factor',badge:'🌲',type:'Trail Running',level:'All Levels',
+       website:'https://www.trailfactor.com',
+       desc:'Seattle\'s dedicated trail running community. Regular group runs in the Cascades and local parks. Events and races throughout the year.',
+       registration:'trailfactor.com for schedule and community access'},
+      {name:'Seattle Frontrunners',badge:'🏳️‍🌈',type:'LGBTQ+ Inclusive',level:'All Paces',
+       website:'https://www.seattlefrontrunners.org',
+       desc:'Inclusive running club meeting every Saturday. Welcoming to all paces and abilities. Strong sense of community beyond running.',
+       registration:'Free to join. Meet Saturdays at Volunteer Park — seattlefrontrunners.org'},
+      {name:'Ballard Runner',badge:'🛶',type:'Neighborhood Running Group',level:'All Paces',
+       address:'Ballard neighborhood, Seattle',
+       website:'https://www.ballardrunner.com',
+       desc:'Local Ballard running community. Regular group runs and social events. Very neighborhood-focused.',
+       registration:'ballardrunner.com for schedule'},
+    ],
+    parkruns:[
+      {name:'Green Lake Parkrun',badge:'🌿',type:'Free Weekly 5K',
+       address:'Green Lake Park, W Green Lake Dr N, Seattle',
+       website:'https://www.parkrun.us/greenlake/',
+       time:'Every Saturday 8:00am',
+       desc:'Free, timed 5K every Saturday at beautiful Green Lake. One of Seattle\'s most popular running events. All paces welcome.',
+       registration:'Register once free at parkrun.com — then show up with your barcode'},
+    ],
+    events:[
+      {name:'Seattle Marathon & Half Marathon',badge:'🏆',type:'Major Road Race',date:'Late November',
+       website:'https://www.seattlemarathon.org',
+       desc:'Annual full and half marathon through iconic Seattle neighborhoods. One of the oldest marathons in the US.',
+       tips:'Register early — fills up. Training groups start in August'},
+      {name:'Rock \'n\' Roll Seattle',badge:'🎸',type:'Half Marathon + 5K',date:'June',
+       website:'https://www.runrocknroll.com/seattle',
+       desc:'Popular half marathon with live music bands every mile along the course. Festive atmosphere.',
+       tips:'Great first half marathon. Register at runrocknroll.com'},
+      {name:'Resolution Run',badge:'🎉',type:'Fun Run',date:'January 1st',
+       website:'https://www.seattlemarathon.org/resolution-run/',
+       desc:'New Year\'s Day fun run at Seattle Center. 5K or 10K. Great way to start the year.',
+       tips:'A Seattle tradition. No chip timing — just fun. Costumes encouraged.'},
+      {name:'Green Lake 8K & 5K',badge:'🌿',type:'Road Race',date:'Spring',
+       website:'https://www.seattlerunningclub.org',
+       desc:'Organized by Seattle Running Club. A local race around beautiful Green Lake.',
+       tips:'Check seattlerunningclub.org for exact dates each year'},
+      {name:'Seafair Torchlight Run',badge:'🔥',type:'Fun Run',date:'August (Seafair weekend)',
+       website:'https://www.seafair.org',
+       desc:'Annual 8K night run through Seattle as part of the Seafair summer festival.',
+       tips:'Part of the larger Seafair event. Great crowd atmosphere.'},
+    ],
+  },
+};
+
+function getSeattleData(sportId){
+  // Detect if current location is in the Seattle metro area
+  const city=(st.location?.city||'').toLowerCase();
+  const state=(st.location?.state||'').toLowerCase();
+  const seattleArea=['seattle','bellevue','kirkland','redmond','renton','burien',
+    'tukwila','shoreline','kenmore','bothell','issaquah','sammamish','mercer island','lynnwood'];
+  const isSeattle=seattleArea.some(c=>city.includes(c))||(state.includes('washington')&&city.length>0);
+  return isSeattle ? SEATTLE[sportId] : null;
+}
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const st = {
+  sport:'soccer', age:'all', unit:'km', radius:3000,
+  location:null, tab:'venues',
+  venues:[], clubs:[],
+  custom:{}
+};
+
+let map, pinMarker, radiusCircle;
+const layers = {};
+
+// ═══════════════════════════════════════════════════════
+//  MAP
+// ═══════════════════════════════════════════════════════
+function initMap(){
+  map = L.map('map',{center:[20,0],zoom:2});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+    attribution:'© OpenStreetMap contributors © CARTO',
+    subdomains:'abcd',maxZoom:20
+  }).addTo(map);
+  Object.keys(SPORTS).forEach(id=>{ layers[id]=L.layerGroup().addTo(map); });
+  map.on('click',ev=>pickLocation(ev.latlng.lat,ev.latlng.lng,null));
+}
+
+// ═══════════════════════════════════════════════════════
+//  SPORT TABS
+// ═══════════════════════════════════════════════════════
+function renderTabs(){
+  const wrap=document.getElementById('sportTabs');
+  wrap.innerHTML='';
+  Object.values({...SPORTS,...st.custom}).forEach(s=>{
+    const btn=document.createElement('button');
+    btn.className='sport-tab';
+    btn.innerHTML=`${s.emoji} ${s.label}`;
+    if(st.sport===s.id){
+      btn.style.borderColor=s.color;
+      btn.style.color=s.color;
+      btn.style.background=ha(s.color,.12);
+    }
+    btn.onclick=()=>switchSport(s.id);
+    wrap.appendChild(btn);
+  });
+  const add=document.createElement('button');
+  add.className='sport-tab add-tab';
+  add.innerHTML='＋ Add';
+  add.onclick=openModal;
+  wrap.appendChild(add);
+}
+
+function switchSport(id){
+  st.sport=id;
+  renderTabs();
+  updateTabColors();
+  if(radiusCircle) radiusCircle.setStyle({color:getSport().color,fillColor:getSport().color});
+  if(st.location) fetchAll(); else renderEmpty();
+}
+
+function getSport(){ return SPORTS[st.sport]||st.custom[st.sport]; }
+function ha(hex,a){
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  AGE FILTER (on page)
+// ═══════════════════════════════════════════════════════
+function setAge(btn){
+  document.querySelectorAll('.age-pill').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  st.age=btn.dataset.age;
+  if(st.location){
+    renderCurrentTab();          // re-render curated content instantly
+    markDirty();                 // prompt user to re-fetch OSM data
+  }
+}
+
+function markDirty(){
+  const btn=document.getElementById('restartBtn');
+  if(!btn||!st.location) return;
+  btn.style.display='flex';
+  btn.classList.add('dirty');
+}
+
+function clearDirty(){
+  const btn=document.getElementById('restartBtn');
+  if(!btn) return;
+  btn.classList.remove('dirty');
+  // keep visible but dimmed — useful shortcut to re-search any time
+}
+
+function restartSearch(){
+  clearDirty();
+  if(st.location) fetchAll();
+}
+
+// ═══════════════════════════════════════════════════════
+//  TAB NAVIGATION
+// ═══════════════════════════════════════════════════════
+function switchTab(tab){
+  st.tab=tab;
+  document.querySelectorAll('.rtab').forEach(b=>{
+    b.classList.toggle('active',b.dataset.tab===tab);
+  });
+  updateTabColors();
+  renderCurrentTab();
+}
+
+function updateTabColors(){
+  const color=getSport()?.color||'#38bdf8';
+  document.querySelectorAll('.rtab.active').forEach(b=>b.style.setProperty('--sc',color));
+  document.querySelectorAll('.rtab:not(.active)').forEach(b=>b.style.removeProperty('--sc'));
+}
+
+// ═══════════════════════════════════════════════════════
+//  RADIUS
+// ═══════════════════════════════════════════════════════
+function setRadius(btn){
+  document.querySelectorAll('.r-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  st.radius=parseInt(btn.dataset.r);
+  if(radiusCircle) radiusCircle.setRadius(st.radius);
+  if(st.location) fetchAll();
+}
+
+// ═══════════════════════════════════════════════════════
+//  LOCATION
+// ═══════════════════════════════════════════════════════
+async function pickLocation(lat,lon,name){
+  let addrData={};
+  try{
+    const d=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`,
+      {headers:{'Accept-Language':'en'}}).then(r=>r.json());
+    addrData=d.address||{};
+    if(!name) name=addrData.city||addrData.town||addrData.village||addrData.suburb||d.display_name?.split(',')[0]||'Selected location';
+  }catch{ if(!name) name='Selected location'; }
+  st.location={
+    lat,lon,name,
+    city:addrData.city||addrData.town||addrData.village||addrData.suburb||name,
+    state:addrData.state||addrData.state_district||'',
+    country:addrData.country_code||'us'
+  };
+  document.getElementById('mapHint').style.display='none';
+  const rb=document.getElementById('restartBtn');
+  if(rb) rb.style.display='flex';
+  map.setView([lat,lon],Math.max(map.getZoom(),13));
+
+  if(pinMarker) map.removeLayer(pinMarker);
+  pinMarker=L.marker([lat,lon],{icon:L.divIcon({
+    html:`<div style="width:13px;height:13px;border-radius:50%;background:#38bdf8;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.5)"></div>`,
+    iconSize:[13,13],iconAnchor:[6,6],className:''
+  })}).addTo(map);
+
+  if(radiusCircle) map.removeLayer(radiusCircle);
+  const s=getSport();
+  radiusCircle=L.circle([lat,lon],{
+    radius:st.radius,color:s.color,fillColor:s.color,
+    fillOpacity:.06,weight:1.5,dashArray:'5 4'
+  }).addTo(map);
+
+  fetchAll();
+}
+
+// ═══════════════════════════════════════════════════════
+//  SEARCH
+// ═══════════════════════════════════════════════════════
+let _deb;
+document.getElementById('searchInput').addEventListener('input',()=>{
+  clearTimeout(_deb);_deb=setTimeout(autocomplete,350);
+});
+async function autocomplete(){
+  const q=document.getElementById('searchInput').value.trim();
+  const dd=document.getElementById('geoDd');
+  if(q.length<3){dd.style.display='none';return}
+  try{
+    const res=await fetch(`https://nominatim.openstreetmap.org/search?q=${e(q)}&format=json&limit=5`,
+      {headers:{'Accept-Language':'en'}}).then(r=>r.json());
+    if(!res.length){dd.style.display='none';return}
+    dd.innerHTML=res.map(r=>`<div class="geo-item" data-lat="${r.lat}" data-lon="${r.lon}" data-name="${r.display_name.replace(/"/g,'&quot;')}">📍 ${r.display_name}</div>`).join('');
+    dd.querySelectorAll('.geo-item').forEach(el=>{
+      el.onclick=()=>{
+        dd.style.display='none';
+        const short=el.dataset.name.split(',')[0];
+        document.getElementById('searchInput').value=short;
+        pickLocation(parseFloat(el.dataset.lat),parseFloat(el.dataset.lon),short);
+      };
+    });
+    dd.style.display='block';
+  }catch{dd.style.display='none';}
+}
+async function doSearch(){
+  const q=document.getElementById('searchInput').value.trim();
+  if(!q)return;
+  document.getElementById('geoDd').style.display='none';
+  try{
+    const res=await fetch(`https://nominatim.openstreetmap.org/search?q=${e(q)}&format=json&limit=1`,
+      {headers:{'Accept-Language':'en'}}).then(r=>r.json());
+    if(res.length){
+      const short=res[0].display_name.split(',')[0];
+      document.getElementById('searchInput').value=short;
+      pickLocation(parseFloat(res[0].lat),parseFloat(res[0].lon),short);
+    }
+  }catch{}
+}
+function gpsLocate(){
+  if(!navigator.geolocation){alert('Geolocation not supported');return}
+  navigator.geolocation.getCurrentPosition(
+    pos=>pickLocation(pos.coords.latitude,pos.coords.longitude,null),
+    ()=>alert('Could not get your location. Please search manually.')
+  );
+}
+document.addEventListener('click',ev=>{
+  if(!ev.target.closest('.map-search')) document.getElementById('geoDd').style.display='none';
+});
+
+// ═══════════════════════════════════════════════════════
+//  OVERPASS FETCH (parallel: venues + clubs)
+// ═══════════════════════════════════════════════════════
+const OVERPASS=[
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
+
+async function queryOverpass(query){
+  let last;
+  for(const ep of OVERPASS){
+    try{
+      const r=await fetch(`${ep}?data=${encodeURIComponent(query)}`,{headers:{Accept:'application/json'}});
+      if(!r.ok) throw new Error(`HTTP ${r.status}`);
+      return await r.json();
+    }catch(err){console.warn(ep,err.message);last=err;}
+  }
+  throw last;
+}
+
+async function fetchAll(){
+  const {lat,lon}=st.location;
+  const s=getSport();
+  showLoading();
+  clearMarkers();
+
+  try{
+    const [vRes,cRes]=await Promise.allSettled([
+      queryOverpass(s.venueQuery(lat,lon,st.radius)),
+      queryOverpass(s.clubQuery(lat,lon,st.radius)),
+    ]);
+    st.venues=vRes.status==='fulfilled'?parseOverpass(vRes.value):[];
+    st.clubs =cRes.status==='fulfilled'?parseOverpass(cRes.value):[];
+    addMarkers([...st.venues,...st.clubs],s);
+    clearDirty();
+    renderCurrentTab();
+  }catch(err){
+    console.error(err);
+    clearDirty();
+    showError(err.message);
+  }
+}
+
+function parseOverpass(data){
+  const raw=(data.elements||[]).map(el=>{
+    const lat=el.type==='node'?el.lat:el.center?.lat;
+    const lon=el.type==='node'?el.lon:el.center?.lon;
+    if(!lat||!lon) return null;
+    return{id:el.id,lat,lon,name:el.tags?.name||el.tags?.['name:en']||'',tags:el.tags||{}};
+  }).filter(Boolean);
+  const kept=[];
+  raw.forEach(v=>{
+    const dup=v.name&&kept.find(k=>k.name===v.name&&hdist(v,k)<150);
+    if(!dup) kept.push(v);
+  });
+  return kept;
+}
+
+function hdist(a,b){
+  const R=6371000,dLat=(b.lat-a.lat)*Math.PI/180,dLon=(b.lon-a.lon)*Math.PI/180;
+  const x=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+
+// ═══════════════════════════════════════════════════════
+//  MARKERS
+// ═══════════════════════════════════════════════════════
+function clearMarkers(){ Object.values(layers).forEach(l=>l.clearLayers()); }
+
+function addMarkers(venues,sport){
+  if(!layers[sport.id]){ layers[sport.id]=L.layerGroup().addTo(map); }
+  venues.forEach((v,i)=>{
+    const label=sport.venueLabel(v.tags);
+    const m=L.circleMarker([v.lat,v.lon],{
+      radius:7,fillColor:sport.color,color:'#1e293b',weight:2,fillOpacity:.88
+    }).bindPopup(`<div class="pop-name">${v.name||'Unnamed Venue'}</div><div class="pop-type">${label}</div>`).addTo(layers[sport.id]);
+    m.on('click',()=>{
+      const card=document.getElementById(`vc-${i}`);
+      if(card){
+        document.querySelectorAll('.vcard').forEach(c=>c.classList.remove('focused'));
+        card.classList.add('focused');
+        card.scrollIntoView({behavior:'smooth',block:'nearest'});
+      }
+    });
+    v._marker=m;
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER DISPATCH
+// ═══════════════════════════════════════════════════════
+function renderCurrentTab(){
+  const s=getSport();
+  const loc=st.location?.name||'your area';
+  document.getElementById('panelTitle').textContent=`${s.emoji} ${s.label} near ${loc}`;
+
+  const totalVenues=st.venues.length+st.clubs.length;
+  const tabLabels={venues:`${st.venues.length} venues`,leagues:`${st.clubs.length} clubs found`,
+    events:'Event platforms',pickup:'Pickup platforms'};
+  document.getElementById('panelSub').textContent=tabLabels[st.tab]||'';
+
+  switch(st.tab){
+    case 'venues':  renderVenuesTab(); break;
+    case 'leagues': renderLeaguesTab(); break;
+    case 'events':  renderEventsTab(); break;
+    case 'pickup':  renderPickupTab(); break;
+  }
+}
+
+// ── VENUES TAB ──────────────────────────────────────────
+function renderVenuesTab(){
+  const s=getSport();
+  const all=st.venues;
+  const named=all.filter(v=>v.name);
+  const anon=all.filter(v=>!v.name);
+  const show=named.length?named:anon;
+
+  let html=`<div class="sec">
+    <div class="sec-hdr">
+      <span class="sec-title">Venues &amp; Courts</span>
+      <span class="sec-count">${all.length} found</span>
+    </div>`;
+
+  if(!all.length){
+    html+=`<div class="empty" style="padding:20px 0">
+      <div style="font-size:28px;margin-bottom:7px">🔍</div>
+      <div style="font-size:12px;font-weight:600;color:#475569">No venues found in this area</div>
+      <div style="font-size:11px;color:#334155;margin-top:3px">Try widening the radius or switch to Leagues tab</div>
+    </div>`;
+  } else {
+    show.forEach((v,i)=>{
+      const label=s.venueLabel(v.tags);
+      const chips=getChips(v.tags);
+      const addr=getAddr(v.tags);
+      const murl=`https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lon}`;
+      html+=`<div class="vcard" id="vc-${i}" data-i="${i}">
+        <div class="v-icon" style="background:${ha(s.color,.18)}">${s.emoji}</div>
+        <div class="v-body">
+          <div class="v-name">${v.name||'Unnamed Venue'}</div>
+          <div class="v-type" style="color:${s.color}">${label}</div>
+          ${addr?`<div class="v-addr">📍 ${addr}</div>`:''}
+          ${chips.length?`<div class="v-chips">${chips.map(c=>`<span class="chip">${c}</span>`).join('')}</div>`:''}
+          <a href="${murl}" target="_blank" class="maps-link" onclick="event.stopPropagation()">View on Google Maps →</a>
+        </div>
+      </div>`;
+    });
+    if(named.length&&anon.length){
+      html+=`<div style="font-size:10px;color:#475569;text-align:center;padding:3px 0 6px">+${anon.length} unnamed venue${anon.length>1?'s':''} shown on map</div>`;
+    }
+  }
+  html+='</div>';
+  document.getElementById('results').innerHTML=html;
+
+  st._venueShowCache=show;
+  document.querySelectorAll('.vcard[data-i]').forEach(card=>{
+    card.addEventListener('click',()=>openVenueDetail(parseInt(card.dataset.i)));
+  });
+}
+
+// ── LEAGUES TAB ─────────────────────────────────────────
+function renderLeaguesTab(){
+  const s=getSport();
+  const city=st.location?.city||st.location?.name||'your area';
+  const state=st.location?.state||'';
+  const clubs=st.clubs;
+  const leagues=leagueTypes(s.id, st.age, city);
+  st._leagueCache=leagues;
+  let html='';
+
+  // ── Real clubs from OSM — hero section ──────────────────
+  if(clubs.length){
+    html+=`<div class="sec">
+      <div class="sec-hdr">
+        <span class="sec-title">📍 Local Organizations in ${city}</span>
+        <span class="sec-count">${clubs.length} found</span>
+      </div>
+      <div style="font-size:11px;color:#475569;margin-bottom:9px;padding:0 1px">Real data from OpenStreetMap — tap any for full details</div>`;
+    clubs.forEach((v,i)=>{
+      const label=s.venueLabel(v.tags);
+      const addr=getAddr(v.tags);
+      const phone=v.tags?.phone||v.tags?.['contact:phone']||'';
+      const website=v.tags?.website||v.tags?.['contact:website']||'';
+      const hours=v.tags?.opening_hours||'';
+      html+=`<div class="vcard" data-lat="${v.lat}" data-lon="${v.lon}" data-ci="${i}">
+        <div class="v-icon" style="background:${ha(s.color,.18)}">${s.emoji}</div>
+        <div class="v-body">
+          <div class="v-name">${v.name||'Unnamed Club'}</div>
+          <div class="v-type" style="color:${s.color}">${label}</div>
+          ${addr?`<div class="v-addr">📍 ${addr}</div>`:''}
+          ${phone?`<div class="v-addr">📞 ${phone}</div>`:''}
+          ${hours?`<div class="v-addr">🕐 ${hours.split(';')[0]}</div>`:''}
+          ${website?`<div class="v-addr" style="color:#38bdf8">🌐 Website available</div>`:''}
+        </div>
+        <span style="font-size:16px;color:#475569;align-self:center;flex-shrink:0">›</span>
+      </div>`;
+    });
+    html+='</div><div style="height:4px"></div>';
+  }
+
+  // ── League types (tap to see location-specific details) ──
+  if(leagues.length){
+    html+=`<div class="sec">
+      <div class="sec-hdr">
+        <span class="sec-title">League Types${city!=='your area'?' — '+city:''}</span>
+        ${st.age!=='all'?`<span class="sec-count">${st.age}</span>`:''}
+      </div>
+      <div style="font-size:11px;color:#475569;margin-bottom:9px;padding:0 1px">Tap any type to see local clubs, targeted searches &amp; a how-to guide</div>`;
+    leagues.forEach((l,i)=>{
+      html+=`<div class="lcard" onclick="openLeagueDetail(${i})" style="cursor:pointer">
+        <div class="lcard-top">
+          <span class="lcard-icon">${l.icon}</span>
+          <div style="flex:1">
+            <div class="lcard-title">${l.name}</div>
+            <div class="lcard-level" style="color:${s.color}">${l.level}</div>
+          </div>
+          <span style="font-size:16px;color:#475569;align-self:center">›</span>
+        </div>
+        <div class="lcard-meta">${l.meta.map(m=>`<span class="lmeta">${m}</span>`).join('')}</div>
+        <div class="lcard-desc">${l.desc}</div>
+      </div>`;
+    });
+    html+='</div>';
+  }
+
+  if(!clubs.length&&!leagues.length){
+    html=`<div class="empty"><div class="empty-icon">🏆</div><div class="empty-ttl">No league data found</div><div class="empty-txt">Try selecting an age group above<br>or widening your search radius</div></div>`;
+  }
+
+  document.getElementById('results').innerHTML=html;
+  document.querySelectorAll('.vcard[data-ci]').forEach(card=>{
+    card.addEventListener('click',()=>openClubDetail(parseInt(card.dataset.ci)));
+  });
+}
+
+// ── EVENTS TAB ──────────────────────────────────────────
+function renderEventsTab(){
+  const s=getSport();
+  const loc=st.location?.name||'your area';
+  const platforms=eventPlatforms(s.id,loc);
+  st._eventCache=platforms;
+
+  let html=`<div class="sec">
+    <div class="sec-hdr"><span class="sec-title">Events &amp; Tournaments</span></div>
+    <div class="age-tip" style="margin:0 0 10px">
+      💡 Tap any platform below to see full details, guides, and nearby venues — all inside the app.
+    </div>`;
+
+  platforms.forEach((p,i)=>{
+    html+=`<div class="ecard" onclick="openPlatformDetail(${i},'events')" style="cursor:pointer">
+      <div class="ecard-top">
+        <div class="ecard-badge">${p.icon}</div>
+        <div style="flex:1">
+          <div class="ecard-title">${p.name}</div>
+          <div class="ecard-type">${p.type}</div>
+        </div>
+        <span style="font-size:16px;color:#475569;align-self:center">›</span>
+      </div>
+      <div class="ecard-desc">${p.desc}</div>
+    </div>`;
+  });
+  html+='</div>';
+
+  document.getElementById('results').innerHTML=html;
+}
+
+// ── PICKUP TAB ──────────────────────────────────────────
+function renderPickupTab(){
+  const s=getSport();
+  const loc=st.location?.name||'your area';
+  const platforms=pickupPlatforms(s.id,loc);
+  st._pickupCache=platforms;
+
+  // Walk-in venues (public access)
+  const walkIns=st.venues.filter(v=>!v.tags?.access||v.tags?.access==='yes'||v.tags?.access==='public');
+
+  let html='';
+
+  // Walk-in courts/fields from OSM
+  if(walkIns.length){
+    html+=`<div class="sec">
+      <div class="sec-hdr">
+        <span class="sec-title">Open-Access Venues Near You</span>
+        <span class="sec-count">${walkIns.length} found</span>
+      </div>`;
+    walkIns.slice(0,5).forEach((v,i)=>{
+      const label=s.venueLabel(v.tags);
+      const addr=getAddr(v.tags);
+      html+=`<div class="vcard" id="pk-${i}" data-lat="${v.lat}" data-lon="${v.lon}">
+        <div class="v-icon" style="background:${ha(s.color,.18)}">${s.emoji}</div>
+        <div class="v-body">
+          <div class="v-name">${v.name||'Open Venue'}</div>
+          <div class="v-type" style="color:${s.color}">${label}</div>
+          ${addr?`<div class="v-addr">📍 ${addr}</div>`:''}
+          <div class="v-chips"><span class="chip" style="border-color:#22c55e;color:#22c55e">Public Access</span>${v.tags?.lit==='yes'?'<span class="chip">🌙 Lit</span>':''}</div>
+        </div>
+      </div>`;
+    });
+    html+='</div><div style="height:8px"></div>';
+  }
+
+  // Platform cards
+  html+=`<div class="sec">
+    <div class="sec-hdr"><span class="sec-title">Find Pickup Games &amp; Groups</span></div>`;
+
+  platforms.forEach((p,i)=>{
+    html+=`<div class="ecard" onclick="openPlatformDetail(${i},'pickup')" style="cursor:pointer">
+      <div class="ecard-top">
+        <div class="ecard-badge">${p.icon}</div>
+        <div style="flex:1">
+          <div class="ecard-title">${p.name}</div>
+          <div class="ecard-type">${p.type}</div>
+        </div>
+        <span style="font-size:16px;color:#475569;align-self:center">›</span>
+      </div>
+      <div class="ecard-desc">${p.desc}</div>
+    </div>`;
+  });
+  html+='</div>';
+
+  document.getElementById('results').innerHTML=html;
+
+  // Card → map focus
+  document.querySelectorAll('.vcard[data-lat]').forEach(card=>{
+    card.addEventListener('click',()=>{
+      map.setView([parseFloat(card.dataset.lat),parseFloat(card.dataset.lon)],16);
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  IN-APP NAVIGATION & DETAIL VIEWS
+// ═══════════════════════════════════════════════════════
+function showOnMap(lat,lon){
+  map.setView([lat,lon],16);
+}
+
+function openLeagueDetail(i){
+  if(!st._navStack) st._navStack=[];
+  st._navStack.push({tab:st.tab,scroll:document.getElementById('results').scrollTop});
+  renderLeagueDetail(st._leagueCache[i]);
+}
+
+function openPlatformDetail(i,type){
+  if(!st._navStack) st._navStack=[];
+  st._navStack.push({tab:st.tab,scroll:document.getElementById('results').scrollTop});
+  const cache=type==='events'?st._eventCache:st._pickupCache;
+  renderPlatformDetail(cache[i],type);
+}
+
+function openClubDetail(i){
+  if(!st._navStack) st._navStack=[];
+  st._navStack.push({tab:st.tab,scroll:document.getElementById('results').scrollTop});
+  renderClubDetail(st.clubs[i]);
+}
+
+function openVenueDetail(i){
+  if(!st._navStack) st._navStack=[];
+  st._navStack.push({tab:st.tab,scroll:document.getElementById('results').scrollTop});
+  const v=(st._venueShowCache||st.venues)[i];
+  if(!v) return;
+  showOnMap(v.lat,v.lon);
+  if(v._marker) v._marker.openPopup();
+  renderVenueDetail(v);
+}
+
+function goBack(){
+  const prev=(st._navStack||[]).pop();
+  if(!prev){ renderCurrentTab(); return; }
+  st.tab=prev.tab;
+  document.querySelectorAll('.rtab').forEach(b=>b.classList.toggle('active',b.dataset.tab===prev.tab));
+  updateTabColors();
+  renderCurrentTab();
+  if(prev.scroll){ setTimeout(()=>{ const r=document.getElementById('results'); if(r) r.scrollTop=prev.scroll; },40); }
+}
+
+// ═══════════════════════════════════════════════════════
+//  REAL DATA: TheSportsDB + Wikipedia
+// ═══════════════════════════════════════════════════════
+function countryNameFromCode(code){
+  const m={us:'USA',gb:'England',au:'Australia',ca:'Canada',de:'Germany',fr:'France',
+    es:'Spain',it:'Italy',br:'Brazil',mx:'Mexico',nl:'Netherlands',pt:'Portugal',
+    ar:'Argentina',jp:'Japan',kr:'South Korea',cn:'China',in:'India',
+    ng:'Nigeria',za:'South Africa',nz:'New Zealand',ie:'Ireland',
+    be:'Belgium',at:'Austria',ch:'Switzerland',se:'Sweden',no:'Norway',
+    dk:'Denmark',fi:'Finland',pl:'Poland',ru:'Russia',tr:'Turkey'};
+  return m[(code||'us').toLowerCase()]||'USA';
+}
+
+async function fetchRealLeagueData(sportId, countryCode, state, city, leagueName){
+  const country=countryNameFromCode(countryCode);
+  const sportMap={soccer:'Soccer',basketball:'Basketball',running:'Athletics'};
+  const sport=sportMap[sportId]||'Soccer';
+  const sl={soccer:'soccer',basketball:'basketball',running:'running'}[sportId]||sportId;
+  const TSDB='https://www.thesportsdb.com/api/v1/json/3';
+  const lower=(leagueName||'').toLowerCase();
+
+  // Build a smart Wikipedia query based on league type
+  let wikiQ;
+  if(lower.includes('youth')||lower.includes('kids')||lower.includes('academy')||lower.includes('travel')||lower.includes('club')){
+    wikiQ=`youth ${sl} club ${city} ${state}`;
+  } else if(lower.includes('recreational')||lower.includes('rec')){
+    wikiQ=`amateur ${sl} league ${city}`;
+  } else if(lower.includes('masters')||lower.includes('senior')){
+    wikiQ=`masters ${sl} ${city} ${state}`;
+  } else {
+    wikiQ=`${sl} club ${city} ${state}`;
+  }
+
+  let proLeagues=[], localProTeams=[], wikiClubs=[];
+  const [lRes,tRes,wRes]=await Promise.allSettled([
+    fetch(`${TSDB}/search_all_leagues.php?c=${e(country)}&s=${e(sport)}`).then(r=>r.json()),
+    fetch(`${TSDB}/search_all_teams.php?s=${e(sport)}&c=${e(country)}`).then(r=>r.json()),
+    fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${e(wikiQ)}&srlimit=20&format=json&origin=*`).then(r=>r.json()),
+  ]);
+
+  proLeagues=(lRes.status==='fulfilled'?lRes.value?.countrys:null)||[];
+  const allTeams=(tRes.status==='fulfilled'?tRes.value?.teams:null)||[];
+  const stLower=(state||'').toLowerCase();
+  const cityLower=(city||'').toLowerCase();
+  localProTeams=allTeams.filter(t=>{
+    const loc=(t.strStadiumLocation||'').toLowerCase();
+    return (stLower&&loc.includes(stLower))||(cityLower&&cityLower.length>2&&loc.includes(cityLower));
+  });
+
+  if(wRes.status==='fulfilled'){
+    const results=wRes.value?.query?.search||[];
+    wikiClubs=results.filter(r=>{
+      const t=r.title.toLowerCase();
+      return t.includes(' fc')||t.includes(' sc ')||t.includes('united')||
+        t.includes('select')||t.includes('premier')||t.includes('athletic')||
+        t.includes(sl)||t.includes('league')||t.includes('club')||t.includes('team');
+    }).map(r=>({
+      title:r.title,
+      snippet:(r.snippet||'').replace(/<[^>]+>/g,''),
+      url:`https://en.wikipedia.org/wiki/${encodeURIComponent(r.title.replace(/ /g,'_'))}`
+    })).slice(0,8);
+  }
+
+  return {proLeagues,localProTeams,wikiClubs};
+}
+
+function injectRealLeagueData({proLeagues,localProTeams,wikiClubs,s,city,state,countryName}){
+  const container=document.getElementById('live-data-section');
+  if(!container) return;
+  let html='';
+
+  if(localProTeams.length){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">🏅 Pro &amp; Semi-Pro Teams in ${state||city}</div>
+      <div style="font-size:11px;color:#475569;margin-bottom:9px">Source: TheSportsDB · Tap to visit team website</div>`;
+    localProTeams.forEach(t=>{
+      const ws=t.strWebsite?`https://${t.strWebsite.replace(/^https?:\/\//,'')}`:null;
+      html+=`<div class="mini-club" ${ws?`onclick="window.open('${ws}','_blank')"`:''} style="${ws?'cursor:pointer':''}">
+        ${t.strBadge?`<img src="${t.strBadge}" style="width:34px;height:34px;object-fit:contain;border-radius:6px;flex-shrink:0" onerror="this.style.display='none'">`:
+          `<div style="font-size:20px">${s.emoji}</div>`}
+        <div style="flex:1;min-width:0">
+          <div class="mini-club-name">${t.strTeam}</div>
+          <div class="mini-club-sub">${[t.strLeague,t.strStadiumLocation].filter(Boolean).join(' · ')}</div>
+          ${t.strStadium?`<div class="mini-club-sub">🏟️ ${t.strStadium}</div>`:''}
+        </div>
+        ${ws?`<div class="mini-club-arrow">↗</div>`:''}
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  if(proLeagues.length){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">🏆 ${s.label} Leagues in ${countryName}</div>
+      <div style="font-size:11px;color:#475569;margin-bottom:9px">Source: TheSportsDB · Tap to visit league website</div>`;
+    proLeagues.slice(0,12).forEach(lg=>{
+      const ws=lg.strWebsite?`https://${lg.strWebsite.replace(/^https?:\/\//,'')}`:null;
+      html+=`<div class="mini-club" ${ws?`onclick="window.open('${ws}','_blank')"`:''} style="${ws?'cursor:pointer':''}">
+        ${lg.strBadge?`<img src="${lg.strBadge}" style="width:32px;height:32px;object-fit:contain;border-radius:5px;flex-shrink:0" onerror="this.style.display='none'">`:
+          `<div style="font-size:18px">🏆</div>`}
+        <div style="flex:1;min-width:0">
+          <div class="mini-club-name">${lg.strLeague}</div>
+          <div class="mini-club-sub">${[lg.strLeagueAlternate,lg.strDivision||lg.strCountry,lg.intFormedYear?'Est. '+lg.intFormedYear:''].filter(Boolean).join(' · ')}</div>
+        </div>
+        ${ws?`<div class="mini-club-arrow">↗</div>`:''}
+      </div>`;
+    });
+    if(proLeagues.length>12) html+=`<div style="font-size:11px;color:#475569;text-align:center;padding:5px">+${proLeagues.length-12} more leagues</div>`;
+    html+=`</div>`;
+  }
+
+  if(wikiClubs.length){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">📖 Teams &amp; Clubs near ${city}</div>
+      <div style="font-size:11px;color:#475569;margin-bottom:9px">Source: Wikipedia · Tap to read the full article</div>`;
+    wikiClubs.forEach(w=>{
+      html+=`<div class="mini-club" onclick="window.open('${w.url}','_blank')" style="cursor:pointer;align-items:flex-start;padding:10px">
+        <div style="font-size:18px;margin-top:2px">📖</div>
+        <div style="flex:1;min-width:0">
+          <div class="mini-club-name">${w.title}</div>
+          <div class="mini-club-sub" style="white-space:normal;line-height:1.4;margin-top:2px">${w.snippet.slice(0,130)}…</div>
+        </div>
+        <div class="mini-club-arrow">↗</div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  if(!localProTeams.length&&!proLeagues.length&&!wikiClubs.length){
+    html=`<div class="detail-sec"><div class="detail-sec-title">Real Teams &amp; Leagues</div>
+      <div class="detail-tip">No data found from TheSportsDB or Wikipedia for this region. Use the search links below to find local leagues.</div></div>`;
+  }
+
+  container.innerHTML=html;
+}
+
+// ── League Detail ────────────────────────────────────────
+function renderLeagueDetail(league){
+  if(!league) return;
+  const s=getSport();
+  const city=st.location?.city||st.location?.name||'your area';
+  const state=st.location?.state||'';
+  const country=st.location?.country||'us';
+  const countryName=countryNameFromCode(country);
+  const allClubs=st.clubs;
+  const steps=getJoinSteps(s.id,league.name);
+  const seasons=getSeasonInfo(s.id);
+  const searchLinks=getLocationSearchLinks(s.id,league.name,city,state,country);
+
+  let html=`
+    <div class="detail-nav">
+      <button class="back-btn" onclick="goBack()">‹ Back</button>
+      <span class="detail-crumb">${s.emoji} Leagues › ${league.name}</span>
+    </div>
+    <div class="detail-hero">
+      <div class="detail-icon">${league.icon}</div>
+      <div class="detail-title">${league.name}</div>
+      <div class="detail-subtitle" style="color:${s.color}">${league.level}</div>
+      <div class="detail-meta">${league.meta.map(m=>`<span class="lmeta">${m}</span>`).join('')}</div>
+    </div>
+
+    <!-- Live data: filled async from TheSportsDB + Wikipedia -->
+    <div id="live-data-section">
+      <div class="detail-sec">
+        <div class="detail-sec-title">Real Teams &amp; Leagues</div>
+        <div style="display:flex;align-items:center;gap:9px;padding:8px 0">
+          <div class="spinner" style="width:16px;height:16px;border-width:2px;margin:0;flex-shrink:0"></div>
+          <div style="font-size:11px;color:#64748b">Fetching live data for ${city}…</div>
+        </div>
+      </div>
+    </div>`;
+
+  // OSM clubs section
+  if(allClubs.length){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">📍 Clubs in ${city} (OpenStreetMap)</div>
+      <div style="font-size:11px;color:#475569;margin-bottom:9px">${allClubs.length} found nearby — tap for contact details</div>`;
+    allClubs.forEach((c,ci)=>{
+      const addr=getAddr(c.tags);
+      const phone=c.tags?.phone||c.tags?.['contact:phone']||'';
+      const website=c.tags?.website||c.tags?.['contact:website']||'';
+      const hours=c.tags?.opening_hours||'';
+      html+=`<div class="mini-club" onclick="openClubDetail(${ci})" style="align-items:flex-start;padding:11px 10px">
+        <div style="font-size:20px;margin-top:2px">${s.emoji}</div>
+        <div style="flex:1;min-width:0">
+          <div class="mini-club-name">${c.name||'Unnamed Club'}</div>
+          ${addr?`<div class="mini-club-sub">📍 ${addr}</div>`:''}
+          ${phone?`<div class="mini-club-sub">📞 ${phone}</div>`:''}
+          ${hours?`<div class="mini-club-sub">🕐 ${hours.split(';')[0]}</div>`:''}
+          ${website?`<div class="mini-club-sub" style="color:#38bdf8">🌐 Website available</div>`:''}
+        </div>
+        <div class="mini-club-arrow">›</div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  // Search links
+  html+=`<div class="detail-sec">
+    <div class="detail-sec-title">Search for ${league.name} in ${city}</div>
+    <div style="font-size:11px;color:#475569;margin-bottom:9px">Targeted searches — each opens in your browser</div>
+    <div style="display:flex;flex-direction:column;gap:6px">`;
+  searchLinks.forEach(lnk=>{
+    html+=`<a href="${lnk.url}" target="_blank" class="open-platform-btn" style="text-decoration:none;font-size:12px">
+      ${lnk.icon} ${lnk.label} <span style="font-size:9px;color:#64748b;margin-left:auto">↗</span>
+    </a>`;
+  });
+  html+=`</div></div>`;
+
+  html+=`<div class="detail-sec">
+    <div class="detail-sec-title">About &amp; How to Join</div>
+    <p class="detail-txt" style="margin-bottom:10px">${league.desc}</p>
+    <div class="detail-how">${league.how}</div>
+  </div>`;
+
+  if(steps.length){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">Step-by-Step Guide</div>
+      <ol class="detail-steps">
+        ${steps.map((step,idx)=>`<li><div class="step-num">${idx+1}</div><div>${step}</div></li>`).join('')}
+      </ol>
+    </div>`;
+  }
+  if(seasons){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">Season &amp; Schedule</div>
+      <div class="season-grid">${seasons.map(sg=>`<div class="season-card"><div class="season-card-title">${sg.label}</div><div class="season-card-val">${sg.val}</div></div>`).join('')}</div>
+    </div>`;
+  }
+  html+=`<div class="detail-sec" style="border-bottom:none;padding-bottom:20px">
+    <div class="detail-sec-title">Tips</div>
+    <div class="detail-tip">${getLeagueTip(s.id,league.name)}</div>
+  </div>`;
+
+  document.getElementById('results').innerHTML=html;
+  document.getElementById('results').scrollTop=0;
+
+  // Async: fetch real data and inject into the live-data-section
+  fetchRealLeagueData(s.id,country,state,city,league.name).then(({proLeagues,localProTeams,wikiClubs})=>{
+    injectRealLeagueData({proLeagues,localProTeams,wikiClubs,s,city,state,countryName});
+  }).catch(()=>{
+    const c=document.getElementById('live-data-section');
+    if(c) c.innerHTML=`<div class="detail-sec"><div class="detail-sec-title">Real Teams &amp; Leagues</div><div class="detail-tip">Could not load online data. Use the search links below.</div></div>`;
+  });
+}
+
+// ── Generate location-specific search links ──────────────
+function getLocationSearchLinks(sportId,leagueName,city,state,country){
+  const lower=leagueName.toLowerCase();
+  const sl={'soccer':'soccer','basketball':'basketball','running':'running'}[sportId]||sportId;
+  const links=[];
+
+  // Always: Parks & Rec
+  links.push({icon:'🏛️',label:`${city} Parks & Recreation ${sl} leagues`,
+    url:`https://www.google.com/search?q=${e(city+' parks recreation '+sl+' league registration')}`});
+
+  // Type-specific links
+  if(lower.includes('recreational')||lower.includes('rec')){
+    links.push({icon:'🔍',label:`Adult recreational ${sl} leagues in ${city}`,
+      url:`https://www.google.com/search?q=${e('adult recreational '+sl+' league '+city)}`});
+    links.push({icon:'👥',label:`Social ${sl} leagues in ${city} (ZogSports / UrbanRec)`,
+      url:`https://www.google.com/search?q=${e('ZogSports UrbanRec adult '+sl+' '+city)}`});
+    links.push({icon:'📱',label:`${city} ${sl} groups on Meetup`,
+      url:`https://www.meetup.com/find/?keywords=${e(sl)}&userFreeform=${e(city)}&radius=10`});
+  } else if(lower.includes('youth')||lower.includes('kids')||lower.includes('academy')||lower.includes('junior')){
+    links.push({icon:'🔍',label:`Youth ${sl} clubs in ${city} — registration`,
+      url:`https://www.google.com/search?q=${e('youth '+sl+' club '+city+' registration')}`});
+    links.push({icon:'🏫',label:`${city} school district youth ${sl} programs`,
+      url:`https://www.google.com/search?q=${e(city+' school district youth '+sl+' program')}`});
+    if(sportId==='soccer'){
+      links.push({icon:'⚽',label:`US Youth Soccer — find programs (${state||country.toUpperCase()})`,
+        url:`https://www.usyouthsoccer.org/find-a-program/`});
+    } else if(sportId==='basketball'){
+      links.push({icon:'🏀',label:'Jr. NBA league finder',url:'https://jr.nba.com/league-finder/'});
+    } else if(sportId==='running'){
+      links.push({icon:'🏃',label:'USATF Kids Athletics programs',url:'https://www.usatf.org/programs/kids-athletics'});
+    }
+  } else if(lower.includes('competitive')||lower.includes('travel')||lower.includes('aau')){
+    links.push({icon:'🏆',label:`Competitive ${sl} leagues in ${city}`,
+      url:`https://www.google.com/search?q=${e('competitive amateur '+sl+' league '+city+' registration')}`});
+    if(state){
+      links.push({icon:'🌐',label:`${state} ${sl} association leagues`,
+        url:`https://www.google.com/search?q=${e(state+' '+sl+' association adult leagues')}`});
+    }
+    if(sportId==='soccer'){
+      links.push({icon:'⚽',label:`USYS / US Soccer affiliated clubs`,url:`https://www.usyouthsoccer.org/find-a-program/`});
+    } else if(sportId==='basketball'){
+      links.push({icon:'🏀',label:'AAU Basketball clubs',url:'https://aausports.org/basketball'});
+    }
+  } else if(lower.includes('masters')||lower.includes('senior')||lower.includes('walking')){
+    links.push({icon:'🧓',label:`Masters ${sl} leagues in ${city} (40+/50+)`,
+      url:`https://www.google.com/search?q=${e('masters over 40 '+sl+' league '+city)}`});
+    links.push({icon:'🏋️',label:`Senior center ${sl} programs near ${city}`,
+      url:`https://www.google.com/search?q=${e('senior center '+sl+' program '+city)}`});
+    if(sportId==='running'){
+      links.push({icon:'🏅',label:'USATF Masters Athletics',url:'https://www.usatf.org/programs/masters'});
+    } else if(sportId==='soccer'){
+      links.push({icon:'🚶',label:`Walking football near ${city}`,
+        url:`https://www.google.com/search?q=${e('walking football near '+city)}`});
+    }
+  } else if(lower.includes('parkrun')){
+    links.push({icon:'🏃',label:'Find your nearest Parkrun event',url:'https://www.parkrun.com/'});
+    links.push({icon:'📍',label:`Parkrun locations near ${city}`,
+      url:`https://www.parkrun.com/events/events/#geo=${e(city)}`});
+  } else if(lower.includes('futsal')||lower.includes('indoor')||lower.includes('5-a-side')){
+    links.push({icon:'🏟️',label:`Indoor soccer / futsal leagues in ${city}`,
+      url:`https://www.google.com/search?q=${e('indoor soccer futsal league '+city)}`});
+    links.push({icon:'🔍',label:`Futsal facilities near ${city}`,
+      url:`https://www.google.com/search?q=${e('futsal facility '+city+' leagues')}`});
+  } else if(lower.includes('3-on-3')||lower.includes('3on3')){
+    links.push({icon:'🏀',label:`3-on-3 basketball leagues in ${city}`,
+      url:`https://www.google.com/search?q=${e('3on3 basketball tournament league '+city)}`});
+  } else if(lower.includes('track')||lower.includes('cross country')){
+    links.push({icon:'⏱️',label:`Track clubs near ${city}`,
+      url:`https://www.google.com/search?q=${e('track club speed work '+city)}`});
+    links.push({icon:'🏅',label:'USATF affiliated track clubs',url:'https://www.usatf.org/programs/clubs'});
+  } else if(lower.includes('marathon')||lower.includes('training group')){
+    links.push({icon:'🏆',label:`Marathon training groups in ${city}`,
+      url:`https://www.google.com/search?q=${e('marathon training group '+city)}`});
+    links.push({icon:'👟',label:`Running stores with group runs near ${city}`,
+      url:`https://www.google.com/search?q=${e('running store group run '+city)}`});
+  } else {
+    links.push({icon:'🔍',label:`${cap(sl)} leagues in ${city}`,
+      url:`https://www.google.com/search?q=${e(sl+' league '+city+' registration')}`});
+    links.push({icon:'📱',label:`${city} ${sl} groups on Meetup`,
+      url:`https://www.meetup.com/find/?keywords=${e(sl)}&userFreeform=${e(city)}&radius=10`});
+  }
+
+  // Always: YMCA
+  links.push({icon:'🏋️',label:`YMCA ${sl} programs in ${city}`,
+    url:`https://www.google.com/search?q=${e('YMCA '+sl+' league '+city)}`});
+
+  return links;
+}
+
+// ── Platform Detail (Events & Pickup) ───────────────────
+function renderPlatformDetail(platform,type){
+  if(!platform) return;
+  const s=getSport();
+  const loc=st.location?.name||'your area';
+  const nearbyVenues=st.venues.slice(0,3);
+  const typeLabel=type==='events'?'Events':'Pickup';
+  const typeIcon=type==='events'?'🎫':'👥';
+
+  let html=`
+    <div class="detail-nav">
+      <button class="back-btn" onclick="goBack()">‹ Back</button>
+      <span class="detail-crumb">${typeIcon} ${typeLabel}</span>
+    </div>
+    <div class="detail-hero">
+      <div class="detail-icon">${platform.icon}</div>
+      <div class="detail-title">${platform.name}</div>
+      <div class="detail-subtitle" style="color:#64748b">${platform.type}</div>
+    </div>
+    <div class="detail-sec">
+      <div class="detail-sec-title">About</div>
+      <p class="detail-txt">${platform.desc}</p>
+    </div>
+    <div class="detail-sec">
+      <div class="detail-sec-title">How to Get Started</div>
+      <ol class="detail-steps">
+        ${platform.steps.map((step,idx)=>`<li><div class="step-num">${idx+1}</div><div>${step}</div></li>`).join('')}
+      </ol>
+    </div>`;
+
+  if(nearbyVenues.length){
+    html+=`<div class="detail-sec"><div class="detail-sec-title">Nearby Venues to Play At</div>`;
+    nearbyVenues.forEach((v,vi)=>{
+      const label=s.venueLabel(v.tags);
+      const addr=getAddr(v.tags);
+      html+=`<div class="mini-club" onclick="openVenueDetailFromCache(${vi})">
+        <div style="font-size:20px">${s.emoji}</div>
+        <div style="flex:1;min-width:0">
+          <div class="mini-club-name">${v.name||'Unnamed Venue'}</div>
+          <div class="mini-club-sub">${label}${addr?' · '+addr:''}</div>
+        </div>
+        <div class="mini-club-arrow">›</div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  html+=`<div class="detail-sec">
+    <div class="detail-sec-title">Tips</div>
+    <div class="detail-tip">${getPlatformTip(platform.name,type,s.id)}</div>
+  </div>
+  <div class="detail-sec" style="border-bottom:none;padding-bottom:20px">
+    <div class="detail-sec-title">Visit ${platform.name}</div>
+    <a href="${platform.url}" target="_blank" class="open-platform-btn" style="text-decoration:none">
+      🌐 Open ${platform.name} <span style="font-size:9px;color:#64748b;margin-left:auto">↗ opens browser</span>
+    </a>
+  </div>`;
+
+  document.getElementById('results').innerHTML=html;
+  document.getElementById('results').scrollTop=0;
+}
+
+// helper to open venue detail from within a detail view (uses st.venues directly)
+function openVenueDetailFromCache(i){
+  if(!st._navStack) st._navStack=[];
+  st._navStack.push({tab:st.tab,scroll:0});
+  const v=st.venues[i];
+  if(!v) return;
+  showOnMap(v.lat,v.lon);
+  if(v._marker) v._marker.openPopup();
+  renderVenueDetail(v);
+}
+
+// ── Club Detail ──────────────────────────────────────────
+function renderClubDetail(club){
+  if(!club) return;
+  const s=getSport();
+  const tags=club.tags||{};
+  const phone=tags.phone||tags['contact:phone']||'';
+  const website=tags.website||tags['contact:website']||'';
+  const email=tags.email||tags['contact:email']||'';
+  const hours=tags.opening_hours||'';
+  const addr=getAddr(tags);
+  const fee=tags.fee;
+  const access=tags.access;
+
+  let html=`
+    <div class="detail-nav">
+      <button class="back-btn" onclick="goBack()">‹ Back</button>
+      <span class="detail-crumb">${s.emoji} Club Info</span>
+    </div>
+    <div class="detail-hero">
+      <div class="detail-icon">${s.emoji}</div>
+      <div class="detail-title">${club.name||'Club'}</div>
+      <div class="detail-subtitle" style="color:${s.color}">${s.venueLabel(tags)}</div>
+    </div>
+    <div class="detail-sec">
+      <div class="detail-sec-title">Contact &amp; Location</div>
+      ${addr?`<div class="detail-txt" style="margin-bottom:6px">📍 ${addr}</div>`:''}
+      ${phone?`<div class="detail-txt" style="margin-bottom:6px">📞 <a href="tel:${phone}" style="color:#38bdf8">${phone}</a></div>`:''}
+      ${email?`<div class="detail-txt" style="margin-bottom:6px">✉️ <a href="mailto:${email}" style="color:#38bdf8">${email}</a></div>`:''}
+      ${hours?`<div class="detail-txt" style="margin-bottom:6px">🕐 <span style="white-space:pre-wrap">${formatHours(hours)}</span></div>`:''}
+      ${fee==='yes'?'<div class="detail-txt" style="margin-bottom:10px">💰 Membership fee required</div>':fee==='no'?'<div class="detail-txt" style="margin-bottom:10px">✅ Free to join</div>':''}
+      ${access==='private'?'<div class="detail-txt" style="margin-bottom:10px">🔒 Private club — contact for membership info</div>':''}
+      <button onclick="showOnMap(${club.lat},${club.lon})" class="open-platform-btn" style="border:1.5px solid #334155;background:transparent;cursor:pointer;margin-top:8px">📍 Show on map</button>
+    </div>
+    ${website?`<div class="detail-sec" style="border-bottom:none;padding-bottom:20px">
+      <div class="detail-sec-title">Website</div>
+      <a href="${website.startsWith('http')?website:'https://'+website}" target="_blank" class="open-platform-btn" style="text-decoration:none">
+        🌐 Visit Club Website <span style="font-size:9px;color:#64748b;margin-left:auto">↗ opens browser</span>
+      </a>
+    </div>`:'<div style="height:20px"></div>'}`;
+
+  document.getElementById('results').innerHTML=html;
+  document.getElementById('results').scrollTop=0;
+}
+
+// ── Venue Detail (with OSM availability data) ────────────
+function renderVenueDetail(venue){
+  if(!venue) return;
+  const s=getSport();
+  const tags=venue.tags||{};
+  const phone=tags.phone||tags['contact:phone']||'';
+  const website=tags.website||tags['contact:website']||'';
+  const email=tags.email||tags['contact:email']||'';
+  const hours=tags.opening_hours||'';
+  const addr=getAddr(tags);
+  const fee=tags.fee;
+  const access=tags.access;
+  const surface=tags.surface;
+  const lit=tags.lit==='yes'||tags.floodlight==='yes';
+  const wheelchair=tags.wheelchair==='yes';
+  const capacity=tags.capacity;
+  const changing=tags['changing_rooms']==='yes'||tags['shower']==='yes';
+  const label=s.venueLabel(tags);
+  const murl=`https://www.google.com/maps/search/?api=1&query=${venue.lat},${venue.lon}`;
+
+  let html=`
+    <div class="detail-nav">
+      <button class="back-btn" onclick="goBack()">‹ Back</button>
+      <span class="detail-crumb">${s.emoji} Venues</span>
+    </div>
+    <div class="detail-hero">
+      <div class="detail-icon">${s.emoji}</div>
+      <div class="detail-title">${venue.name||'Unnamed Venue'}</div>
+      <div class="detail-subtitle" style="color:${s.color}">${label}</div>
+      <div class="detail-meta">
+        ${!access||access==='yes'||access==='public'?'<span class="lmeta" style="border-color:#22c55e;color:#22c55e">✅ Public</span>':access==='private'?'<span class="lmeta">🔒 Private</span>':access==='members'?'<span class="lmeta">👥 Members</span>':'<span class="lmeta">'+cap(access)+'</span>'}
+        ${lit?'<span class="lmeta">🌙 Lit</span>':''}
+        ${surface?`<span class="lmeta">${cap(surface)}</span>`:''}
+        ${fee==='no'?'<span class="lmeta">Free</span>':fee==='yes'?'<span class="lmeta">💰 Fee</span>':''}
+        ${wheelchair?'<span class="lmeta">♿</span>':''}
+      </div>
+    </div>
+    <div class="detail-sec">
+      <div class="detail-sec-title">Availability &amp; Access</div>`;
+
+  if(hours){
+    html+=`<div style="margin-bottom:10px">
+      <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px">Opening Hours</div>
+      <div class="detail-how" style="font-size:12px;white-space:pre-wrap">${formatHours(hours)}</div>
+    </div>`;
+  } else {
+    html+=`<div class="detail-tip" style="margin-bottom:10px">⏰ No public hours data available. This venue may be accessible during daylight hours — check on-site signage or contact directly.</div>`;
+  }
+
+  if(access){
+    const aMap={yes:'Open to the public',public:'Open to the public',private:'Private — contact for access',members:'Members only — join the club or organization',permissive:'Generally open — ask if unsure',customers:'Customers or members only'};
+    html+=`<div class="detail-txt" style="margin-bottom:5px">🔑 Access: <strong style="color:#f1f5f9">${aMap[access]||cap(access)}</strong></div>`;
+  }
+  if(fee==='yes') html+=`<div class="detail-txt" style="margin-bottom:5px">💰 Entry or booking fee required</div>`;
+  if(fee==='no') html+=`<div class="detail-txt" style="margin-bottom:5px">✅ Free to use</div>`;
+  if(surface) html+=`<div class="detail-txt" style="margin-bottom:5px">🏟️ Surface: ${cap(surface)}</div>`;
+  if(lit) html+=`<div class="detail-txt" style="margin-bottom:5px">🌙 Floodlit — evening play available</div>`;
+  if(changing) html+=`<div class="detail-txt" style="margin-bottom:5px">🚿 Changing rooms / showers on site</div>`;
+  if(capacity) html+=`<div class="detail-txt" style="margin-bottom:5px">👥 Capacity: ${capacity} people</div>`;
+  if(wheelchair) html+=`<div class="detail-txt" style="margin-bottom:5px">♿ Wheelchair accessible</div>`;
+
+  html+=`</div>`;
+
+  if(addr||phone||email||website){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">Contact</div>
+      ${addr?`<div class="detail-txt" style="margin-bottom:6px">📍 ${addr}</div>`:''}
+      ${phone?`<div class="detail-txt" style="margin-bottom:6px">📞 <a href="tel:${phone}" style="color:#38bdf8">${phone}</a></div>`:''}
+      ${email?`<div class="detail-txt" style="margin-bottom:6px">✉️ <a href="mailto:${email}" style="color:#38bdf8">${email}</a></div>`:''}
+      ${website?`<a href="${website.startsWith('http')?website:'https://'+website}" target="_blank" class="open-platform-btn" style="text-decoration:none;margin-top:8px;display:inline-flex">🌐 Visit Website</a>`:''}
+    </div>`;
+  }
+
+  html+=`<div class="detail-sec" style="border-bottom:none;padding-bottom:20px">
+    <div class="detail-sec-title">Get There</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button onclick="showOnMap(${venue.lat},${venue.lon})" class="open-platform-btn" style="border:1.5px solid #334155;background:transparent;cursor:pointer">📍 Center on map</button>
+      <a href="${murl}" target="_blank" class="open-platform-btn" style="text-decoration:none">🗺️ Google Maps</a>
+    </div>
+  </div>`;
+
+  document.getElementById('results').innerHTML=html;
+  document.getElementById('results').scrollTop=0;
+}
+
+// ── Detail view helpers ──────────────────────────────────
+function formatHours(raw){
+  return raw.replace(/;\s*/g,'\n').replace(/,\s*/g,', ');
+}
+
+function getSeasonInfo(sportId){
+  const m={
+    soccer:[{label:'Spring Season',val:'Mar – Jun'},{label:'Fall Season',val:'Aug – Nov'},{label:'Indoor Season',val:'Year-round'},{label:'Team size',val:'7–11 players'}],
+    basketball:[{label:'Main Season',val:'Oct – Mar'},{label:'Summer League',val:'Jun – Aug'},{label:'Team size',val:'5–10 players'},{label:'Game length',val:'4 × 10 min'}],
+    running:[{label:'Road races',val:'Year-round'},{label:'Cross country',val:'Sep – Nov'},{label:'Track season',val:'Mar – Jun'},{label:'Typical group run',val:'5–15 km'}],
+  };
+  return m[sportId]||null;
+}
+
+function getJoinSteps(sportId,leagueName){
+  const lower=leagueName.toLowerCase();
+  if(lower.includes('recreational')||lower.includes('rec')){
+    return ['Search for recreational leagues in your city by sport + city name','Check your local Parks &amp; Recreation department website for enrollments','Sign up solo as a "free agent" (you get placed on a team) or register a full team','Attend a pre-season meeting or orientation if required','Pay any registration fee (typically $30–$150/season)','Show up to your first game and enjoy!'];
+  }
+  if(lower.includes('youth')||lower.includes('academy')||lower.includes('junior')||lower.includes('kids')){
+    return ['Find your city\'s youth sports department or local clubs online','Check age requirements and division levels (U8, U10, U12, etc.)','Complete the registration form — usually online','Submit any required medical forms or waivers','Purchase required equipment (cleats, uniform, shin guards)','Attend the first practice or orientation session'];
+  }
+  if(lower.includes('competitive')||lower.includes('aau')||lower.includes('travel')){
+    return ['Research clubs and competitive leagues in your region','Attend an open tryout — dates are usually spring or summer','Review the commitment level: practice frequency, travel, and annual cost','Complete registration and pay club fees','Attend pre-season conditioning and team practices','Compete in your first tournament or match'];
+  }
+  if(lower.includes('masters')||lower.includes('senior')||lower.includes('walking')||lower.includes('50+')){
+    return ['Contact your local sports association or recreation center','Ask specifically about masters or senior divisions','Register — most masters leagues warmly welcome newcomers','Try a session before fully committing','Connect with teammates and build a regular routine'];
+  }
+  if(lower.includes('parkrun')){
+    return ['Register free at parkrun.com — takes 2 minutes','Get your unique barcode by email or in the app','Find your nearest Parkrun event location on the website','Show up Saturday at 9am with your barcode (printed or phone)','Walk, jog, or race — all paces and abilities welcome!'];
+  }
+  return ['Search online for this league type in your area','Contact the organizers for registration details and upcoming dates','Complete any required forms or waivers','Pay registration fees if applicable','Show up to your first session and introduce yourself!'];
+}
+
+function getLeagueTip(sportId,leagueName){
+  const lower=leagueName.toLowerCase();
+  if(lower.includes('recreational')||lower.includes('rec'))
+    return '💡 Rec leagues are the most beginner-friendly option. Don\'t worry about skill level — most players just want fun and fitness. Be punctual, communicate with teammates, and enjoy the post-game social!';
+  if(lower.includes('youth')||lower.includes('kids'))
+    return '💡 Youth programs fill up fast — register as early as possible. Most cities open registration 6–8 weeks before the season starts. If a program is full, ask to be put on the waitlist.';
+  if(lower.includes('competitive')||lower.includes('travel'))
+    return '💡 Competitive leagues require a higher time and financial commitment. Always ask about practice frequency, travel expectations, and total annual costs before signing up.';
+  if(lower.includes('parkrun'))
+    return '💡 Parkrun is 100% free — register once at parkrun.com and run at any event worldwide. Bring your barcode printed or on your phone. All paces welcome every single Saturday!';
+  if(lower.includes('masters')||lower.includes('senior'))
+    return '💡 Masters athletes are an incredibly welcoming community. Age-graded scoring means a 60-year-old can "win" on equal terms with younger runners. Don\'t be intimidated — jump right in!';
+  return '💡 The best way to find leagues is searching your sport + city name online. Local rec centers, YMCAs, and community Facebook groups are also great places to discover league opportunities.';
+}
+
+function getPlatformTip(name,type,sportId){
+  if(name==='Meetup')
+    return '💡 Meetup groups usually charge $2–$5 per session to cover field rental costs. The group organizer\'s rating and member count are great indicators of reliability. Most groups warmly welcome all skill levels.';
+  if(name==='Facebook Groups')
+    return '💡 Search "[your city] + [sport] + pickup" in Facebook Groups. The most active groups post games several times a week. Introduce yourself when you join — these communities are usually very welcoming!';
+  if(name==='Parkrun')
+    return '💡 Parkrun runs every Saturday at 9am at thousands of global locations. It\'s timed but non-competitive — your only rival is yesterday\'s you. Register once at parkrun.com and run anywhere worldwide!';
+  if(name==='Eventbrite')
+    return '💡 Filter Eventbrite events by "This weekend" and your city to find the most current local events. Many free sports events are listed alongside paid tournaments — filter by "Free" to find them.';
+  if(name==='Strava Clubs')
+    return '💡 Join multiple Strava clubs for the same sport — different clubs post about different group run routes and times. The activity feed shows when club members are out, so you can join spontaneously.';
+  if(type==='pickup')
+    return '💡 For pickup games, arrive a few minutes early, bring water, and be ready to play on either team. The best pickup communities thrive when regulars show up consistently — try to make it a weekly ritual!';
+  return '💡 Read the platform\'s guidelines before your first session. Let the organizer know your experience level so they can help you get the best out of the experience from your very first session.';
+}
+
+// ── Loading / Error / Empty ──────────────────────────────
+function showLoading(){
+  document.getElementById('panelTitle').textContent=`${getSport().emoji} Searching…`;
+  document.getElementById('panelSub').textContent='Querying real venue data…';
+  document.getElementById('results').innerHTML=`<div class="loading"><div class="spinner"></div><div class="loading-txt">Searching OpenStreetMap…</div></div>`;
+}
+function showError(msg){
+  document.getElementById('results').innerHTML=`
+    <div class="empty">
+      <div class="empty-icon">⚠️</div>
+      <div class="empty-ttl">Could not load venue data</div>
+      <div class="empty-txt">All servers unreachable. Check your connection.<br>
+        ${msg?`<span style="font-size:10px;display:block;margin-top:3px;color:#475569">${msg}</span>`:''}
+      </div>
+      <button onclick="fetchAll()" style="margin-top:14px;padding:7px 18px;border-radius:8px;border:none;background:#0ea5e9;color:#fff;font-weight:700;cursor:pointer;font-size:12px">↺ Retry</button>
+    </div>
+    <div style="height:8px"></div>
+    <div class="sec"><div class="sec-hdr"><span class="sec-title">Browse Anyway</span></div>
+      ${eventPlatforms(st.sport,st.location?.name||'your area').slice(0,2).map(p=>`
+        <div class="ecard">
+          <div class="ecard-top"><div class="ecard-badge">${p.icon}</div>
+            <div><div class="ecard-title">${p.name}</div><div class="ecard-type">${p.type}</div></div>
+          </div>
+          <div class="ecard-desc">${p.desc}</div>
+          <a href="${p.url}" target="_blank" class="ecard-link">${p.label} →</a>
+        </div>`).join('')}
+    </div>`;
+}
+function renderEmpty(){
+  document.getElementById('panelTitle').textContent='Discover Sports Near You';
+  document.getElementById('panelSub').textContent='Search or click the map to get started';
+  document.getElementById('results').innerHTML=`<div class="empty"><div class="empty-icon">🏟️</div><div class="empty-ttl">Ready to find your game</div><div class="empty-txt">Pick a sport, select your age group,<br>then click the map or search a city</div></div>`;
+}
+
+// ── Helpers ──────────────────────────────────────────────
+function getAddr(t){
+  return [t['addr:housenumber'],t['addr:street'],t['addr:city']].filter(Boolean).join(', ')||t.address||'';
+}
+function getChips(t){
+  const c=[];
+  if(t.access==='private') c.push('🔒 Private');
+  else if(t.access==='members') c.push('👥 Members');
+  else c.push('Public');
+  if(t.lit==='yes'||t.floodlight==='yes') c.push('🌙 Lit');
+  if(t.surface) c.push(cap(t.surface));
+  if(t.fee==='no') c.push('Free');
+  else if(t.fee==='yes') c.push('💰 Fee');
+  if(t.wheelchair==='yes') c.push('♿');
+  return c.slice(0,4);
+}
+function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1) }
+
+// ═══════════════════════════════════════════════════════
+//  ADD SPORT MODAL
+// ═══════════════════════════════════════════════════════
+function openModal(){
+  document.getElementById('colorRow').innerHTML=PALETTE.map((c,i)=>
+    `<div class="c-dot${i===3?' sel':''}" style="background:${c}" data-c="${c}" onclick="selColor(this)"></div>`
+  ).join('');
+  document.getElementById('addModal').style.display='flex';
+  setTimeout(()=>document.getElementById('newSport').focus(),80);
+}
+function closeModal(){ document.getElementById('addModal').style.display='none'; document.getElementById('newSport').value=''; }
+function selColor(el){ document.querySelectorAll('.c-dot').forEach(d=>d.classList.remove('sel')); el.classList.add('sel'); }
+function confirmAdd(){
+  const raw=document.getElementById('newSport').value.trim();
+  if(!raw) return;
+  const id=raw.toLowerCase().replace(/\s+/g,'_');
+  const color=document.querySelector('.c-dot.sel')?.dataset.c||'#a855f7';
+  const emoji=sportEmoji(raw);
+  st.custom[id]={
+    id,label:cap(raw),emoji,color,
+    venueLabel(t){
+      if(t.leisure==='pitch') return `${cap(raw)} Field`;
+      if(t.leisure==='sports_club') return `${cap(raw)} Club`;
+      return `${cap(raw)} Venue`;
+    },
+    venueQuery(lat,lon,r){
+      const kw=raw.toLowerCase();
+      return`[out:json][timeout:30];(node["sport"="${kw}"](around:${r},${lat},${lon});way["sport"="${kw}"](around:${r},${lat},${lon}););out center;`;
+    },
+    clubQuery(lat,lon,r){
+      const kw=raw.toLowerCase();
+      return`[out:json][timeout:30];(node["leisure"="sports_club"]["sport"~"${kw}"](around:${r},${lat},${lon});way["leisure"="sports_club"]["sport"~"${kw}"](around:${r},${lat},${lon}););out center;`;
+    },
+  };
+  layers[id]=L.layerGroup().addTo(map);
+  closeModal();
+  switchSport(id);
+}
+function sportEmoji(n){
+  const m={tennis:'🎾',volleyball:'🏐',swimming:'🏊',golf:'⛳',baseball:'⚾',softball:'🥎',cricket:'🏏',rugby:'🏉',hockey:'🏒',cycling:'🚴',yoga:'🧘',boxing:'🥊',badminton:'🏸','table tennis':'🏓',handball:'🤾',lacrosse:'🥍',pickleball:'🏓',padel:'🎾'};
+  return m[n.toLowerCase()]||'🏅';
+}
+
+// ═══════════════════════════════════════════════════════
+//  ONBOARDING (units only)
+// ═══════════════════════════════════════════════════════
+let _unit=null;
+function pickUnit(u){
+  _unit=u;
+  document.querySelectorAll('.unit-opt').forEach(el=>el.classList.remove('picked'));
+  document.getElementById(`opt-${u}`).classList.add('picked');
+  document.getElementById('onboardCta').disabled=false;
+}
+function finishOnboard(){
+  if(!_unit) return;
+  st.unit=_unit;
+  const u=_unit==='mi';
+  const radii=u?[[1,1609],[3,4828],[5,8047],[10,16093]]:[[1,1000],[3,3000],[5,5000],[10,10000]];
+  const bar=document.getElementById('radiusBar');
+  bar.innerHTML=`<span class="radius-lbl">Radius:</span>`;
+  radii.forEach(([label,meters],i)=>{
+    const btn=document.createElement('button');
+    btn.className='r-btn'+(i===1?' active':'');
+    btn.dataset.r=meters;
+    btn.textContent=`${label} ${_unit}`;
+    btn.onclick=()=>setRadius(btn);
+    bar.appendChild(btn);
+  });
+  st.radius=radii[1][1];
+  document.getElementById('onboardOverlay').style.display='none';
+}
+
+// ═══════════════════════════════════════════════════════
+//  SEATTLE-AWARE LEAGUE / EVENT / PICKUP RENDERING
+// ═══════════════════════════════════════════════════════
+
+function renderSeattleLocalCard(item, onClick){
+  const ws = item.website;
+  return `<div class="vcard" style="cursor:pointer;flex-direction:column;gap:0" onclick="${onClick}">
+    <div style="display:flex;gap:10px;align-items:flex-start;width:100%">
+      <div style="font-size:22px;flex-shrink:0">${item.badge||'🏅'}</div>
+      <div style="flex:1;min-width:0">
+        <div class="v-name">${item.name}</div>
+        <div class="v-type" style="color:${getSport().color}">${item.league||item.type||item.level||''}</div>
+        ${item.address?`<div class="v-addr">📍 ${item.address}</div>`:''}
+        ${item.stadium?`<div class="v-addr">🏟️ ${item.stadium}</div>`:''}
+        ${item.phone?`<div class="v-addr">📞 <a href="tel:${item.phone}" style="color:#38bdf8" onclick="event.stopPropagation()">${item.phone}</a></div>`:''}
+        ${item.time?`<div class="v-addr">🕐 ${item.time}</div>`:''}
+        ${item.date?`<div class="v-addr">📅 ${item.date}</div>`:''}
+        <div class="v-chips">
+          <span class="chip" style="border-color:${getSport().color};color:${getSport().color}">${item.level||item.type||'Local'}</span>
+          ${ws?'<span class="chip" style="border-color:#38bdf8;color:#38bdf8">🌐 Website</span>':''}
+        </div>
+      </div>
+      <span style="font-size:16px;color:#475569;flex-shrink:0;margin-top:3px">›</span>
+    </div>
+  </div>`;
+}
+
+function openSeattleDetail(category, index){
+  const s=getSport();
+  const data=getSeattleData(s.id);
+  if(!data) return;
+  const sections={pro:'pro',elite_youth:'elite_youth',adult_competitive:'adult_competitive',
+    indoor:'indoor',pickup:'pickup',events:'events',leagues:'leagues',
+    clubs:'clubs',parkruns:'parkruns'};
+  const item=(data[category]||[])[index];
+  if(!item) return;
+  if(!st._navStack) st._navStack=[];
+  st._navStack.push({tab:st.tab,scroll:document.getElementById('results').scrollTop});
+  renderSeattleItemDetail(item,s);
+}
+
+function renderSeattleItemDetail(item,s){
+  const ws=item.website;
+  let html=`
+    <div class="detail-nav">
+      <button class="back-btn" onclick="goBack()">‹ Back</button>
+      <span class="detail-crumb">${s.emoji} Seattle › ${item.name}</span>
+    </div>
+    <div class="detail-hero">
+      <div class="detail-icon">${item.badge||s.emoji}</div>
+      <div class="detail-title">${item.name}</div>
+      <div class="detail-subtitle" style="color:${s.color}">${item.league||item.type||item.level||''}</div>
+      <div class="detail-meta">
+        ${item.level?`<span class="lmeta">${item.level}</span>`:''}
+        ${item.type?`<span class="lmeta">${item.type}</span>`:''}
+      </div>
+    </div>`;
+
+  if(item.desc){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">About</div>
+      <p class="detail-txt">${item.desc}</p>
+    </div>`;
+  }
+
+  // Contact & location
+  const hasContact=item.address||item.stadium||item.phone||item.time||item.date||item.social;
+  if(hasContact){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">Contact &amp; Location</div>
+      ${item.stadium?`<div class="detail-txt" style="margin-bottom:5px">🏟️ ${item.stadium}</div>`:''}
+      ${item.address?`<div class="detail-txt" style="margin-bottom:5px">📍 ${item.address}</div>`:''}
+      ${item.phone?`<div class="detail-txt" style="margin-bottom:5px">📞 <a href="tel:${item.phone}" style="color:#38bdf8">${item.phone}</a></div>`:''}
+      ${item.social?`<div class="detail-txt" style="margin-bottom:5px">📱 ${item.social}</div>`:''}
+      ${item.time?`<div class="detail-txt" style="margin-bottom:5px">🕐 ${item.time}</div>`:''}
+      ${item.date?`<div class="detail-txt" style="margin-bottom:5px">📅 ${item.date}</div>`:''}
+    </div>`;
+  }
+
+  if(item.registration){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">How to Register / Join</div>
+      <div class="detail-how"><strong>Registration:</strong> ${item.registration}</div>
+    </div>`;
+  }
+
+  if(item.tips){
+    html+=`<div class="detail-sec">
+      <div class="detail-sec-title">Tips</div>
+      <div class="detail-tip">💡 ${item.tips}</div>
+    </div>`;
+  }
+
+  if(ws){
+    html+=`<div class="detail-sec" style="border-bottom:none;padding-bottom:20px">
+      <div class="detail-sec-title">Official Website</div>
+      <a href="${ws}" target="_blank" class="open-platform-btn" style="text-decoration:none">
+        🌐 Visit ${item.name} <span style="font-size:9px;color:#64748b;margin-left:auto">↗ opens browser</span>
+      </a>
+    </div>`;
+  }
+
+  document.getElementById('results').innerHTML=html;
+  document.getElementById('results').scrollTop=0;
+}
+
+// ─ Override renderLeaguesTab when in Seattle ────────────
+const _origRenderLeagues = renderLeaguesTab;
+renderLeaguesTab = function(){
+  const data = getSeattleData(st.sport);
+  if(!data){ _origRenderLeagues(); return; }
+  const s=getSport();
+  const age=st.age;
+  let html='';
+
+  // Helper for sections
+  const section=(title,sub,items,cat)=>{
+    if(!items||!items.length) return '';
+    let h=`<div class="sec">
+      <div class="sec-hdr"><span class="sec-title">${title}</span><span class="sec-count">${items.length}</span></div>
+      ${sub?`<div style="font-size:11px;color:#475569;margin-bottom:9px;padding:0 1px">${sub}</div>`:''}`;
+    items.forEach((item,i)=>{
+      h+=renderSeattleLocalCard(item,`openSeattleDetail('${cat}',${i})`);
+    });
+    return h+'</div><div style="height:6px"></div>';
+  };
+
+  if(st.sport==='soccer'){
+    html+=section('🏆 Pro &amp; Semi-Pro Teams','Seattle Sounders FC, OL Reign, Tacoma Defiance',data.pro,'pro');
+    if(age==='all'||age==='kids'||age==='teen'){
+      html+=section('🌟 Elite Youth Clubs (ECNL / MLS Next / WA Premier)','Tryout-based competitive clubs — tap each for registration info',data.elite_youth,'elite_youth');
+    }
+    if(age==='all'||age==='adult'){
+      html+=section('⚽ Adult Competitive &amp; Recreational Leagues','PSPL, Parks & Rec, WSSA sanctioned leagues',data.adult_competitive,'adult_competitive');
+    }
+    html+=section('🏟️ Indoor Soccer &amp; Futsal','Year-round indoor options',data.indoor,'indoor');
+  } else if(st.sport==='basketball'){
+    html+=section('🏆 Pro Teams','Seattle Storm (WNBA)',data.pro,'pro');
+    html+=section('🏀 Recreational &amp; Competitive Leagues','Parks & Rec, YMCA, competitive adult leagues',data.leagues,'leagues');
+  } else if(st.sport==='running'){
+    html+=section('🏃 Running Clubs in Seattle','From casual joggers to competitive racers — all welcome',data.clubs,'clubs');
+    html+=section('🌿 Parkrun (Free Weekly 5K)','Free timed 5K every Saturday morning',data.parkruns,'parkruns');
+  }
+
+  if(!html) html=`<div class="empty"><div class="empty-icon">🏆</div><div class="empty-ttl">No data for this sport</div></div>`;
+  document.getElementById('results').innerHTML=html;
+};
+
+// ─ Override renderEventsTab when in Seattle ─────────────
+const _origRenderEvents = renderEventsTab;
+renderEventsTab = function(){
+  const data = getSeattleData(st.sport);
+  if(!data){ _origRenderEvents(); return; }
+  const s=getSport();
+  const items=data.events||[];
+  let html=`<div class="sec">
+    <div class="sec-hdr"><span class="sec-title">🎫 Events &amp; Tournaments in Seattle</span></div>
+    <div style="font-size:11px;color:#475569;margin-bottom:9px;padding:0 1px">Real Seattle-specific events — tap each for full details</div>`;
+  items.forEach((item,i)=>{
+    html+=renderSeattleLocalCard(item,`openSeattleDetail('events',${i})`);
+  });
+  html+='</div>';
+  document.getElementById('results').innerHTML=html;
+};
+
+// ─ Override renderPickupTab when in Seattle ──────────────
+const _origRenderPickup = renderPickupTab;
+renderPickupTab = function(){
+  const data = getSeattleData(st.sport);
+  if(!data){ _origRenderPickup(); return; }
+  const s=getSport();
+  const spots=data.pickup||data.parkruns||[];
+  let html=`<div class="sec">
+    <div class="sec-hdr"><span class="sec-title">👥 Pickup Spots in Seattle</span><span class="sec-count">${spots.length} spots</span></div>
+    <div style="font-size:11px;color:#475569;margin-bottom:9px;padding:0 1px">Real public venues — tap for hours, access info &amp; map</div>`;
+  spots.forEach((item,i)=>{
+    html+=renderSeattleLocalCard(item,`openSeattleDetail('pickup',${i})`);
+  });
+  html+='</div>';
+
+  // Also show the curated platform cards below
+  html+=`<div style="height:6px"></div>`;
+  const platforms=pickupPlatforms(s.id,'Seattle');
+  st._pickupCache=platforms;
+  html+=`<div class="sec"><div class="sec-hdr"><span class="sec-title">📱 Find Games Online</span></div>`;
+  platforms.forEach((p,i)=>{
+    html+=`<div class="ecard" onclick="openPlatformDetail(${i},'pickup')" style="cursor:pointer">
+      <div class="ecard-top"><div class="ecard-badge">${p.icon}</div>
+        <div style="flex:1"><div class="ecard-title">${p.name}</div><div class="ecard-type">${p.type}</div></div>
+        <span style="font-size:16px;color:#475569;align-self:center">›</span>
+      </div>
+      <div class="ecard-desc">${p.desc}</div>
+    </div>`;
+  });
+  html+='</div>';
+  document.getElementById('results').innerHTML=html;
+};
+
+// ═══════════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════════
+initMap();
+renderTabs();
+updateTabColors();
+
+// Auto-load Seattle on startup (after onboarding completes)
+const _origFinishOnboard = finishOnboard;
+finishOnboard = function(){
+  _origFinishOnboard();
+  // Pre-load Seattle
+  setTimeout(()=>{
+    document.getElementById('searchInput').value='Seattle';
+    pickLocation(47.6062,-122.3321,'Seattle');
+  }, 300);
+};
+</script>
+</body>
+</html>
