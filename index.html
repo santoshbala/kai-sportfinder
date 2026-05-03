@@ -122,7 +122,9 @@ main{flex:1;display:flex;overflow:hidden;min-height:0}
 .radius-bar{
   padding:6px 12px;background:#0f172a;border-bottom:1px solid #1e293b;
   display:flex;align-items:center;gap:5px;flex-shrink:0;
+  overflow-x:auto;
 }
+.radius-bar::-webkit-scrollbar{display:none}
 .radius-lbl{font-size:11px;color:#64748b;flex-shrink:0}
 .r-btn{
   padding:3px 8px;border-radius:9px;border:1px solid #334155;
@@ -446,6 +448,10 @@ main{flex:1;display:flex;overflow:hidden;min-height:0}
       <button class="r-btn active" data-r="4828"  onclick="setRadius(this)">3 mi</button>
       <button class="r-btn"        data-r="8047"  onclick="setRadius(this)">5 mi</button>
       <button class="r-btn"        data-r="16093" onclick="setRadius(this)">10 mi</button>
+      <button class="r-btn"        data-r="32187" onclick="setRadius(this)">20 mi</button>
+      <button class="r-btn"        data-r="48280" onclick="setRadius(this)">30 mi</button>
+      <button class="r-btn"        data-r="64374" onclick="setRadius(this)">40 mi</button>
+      <button class="r-btn"        data-r="80467" onclick="setRadius(this)">50 mi</button>
       <div class="unit-toggle" id="unitToggle">
         <button class="unit-btn" id="unit-km" onclick="switchUnit('km')">km</button>
         <button class="unit-btn active" id="unit-mi" onclick="switchUnit('mi')">mi</button>
@@ -2421,7 +2427,7 @@ function sportEmoji(n){
 function switchUnit(u){
   st.unit=u;
   const mi=u==='mi';
-  const radii=mi?[[1,1609],[3,4828],[5,8047],[10,16093]]:[[1,1000],[3,3000],[5,5000],[10,10000]];
+  const radii=mi?[[1,1609],[3,4828],[5,8047],[10,16093],[20,32187],[30,48280],[40,64374],[50,80467]]:[[1,1000],[3,3000],[5,5000],[10,10000],[20,20000],[30,30000],[40,40000],[50,50000]];
   // Find the closest current radius in new unit
   const closest=radii.reduce((p,c)=>Math.abs(c[1]-st.radius)<Math.abs(p[1]-st.radius)?c:p);
   st.radius=closest[1];
